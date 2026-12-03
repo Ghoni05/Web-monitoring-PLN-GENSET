@@ -1,0 +1,2865 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Monitoring Genset</title>
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Library Eksternal yang Diizinkan: Lucide, mqtt.js, Chart.js -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* ==========================================================================
+       1. VARIABEL TEMA TERANG & GELAP (CSS VARIABLES)
+       ========================================================================== */
+    :root {
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: rgba(79, 70, 229, 0.08);
+      --accent-border: rgba(79, 70, 229, 0.35);
+
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-input: #ffffff;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+
+      --border-color: #e2e8f0;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.03);
+
+      --status-green: #10b981;
+      --status-green-bg: rgba(16, 185, 129, 0.12);
+      --status-yellow: #f59e0b;
+      --status-yellow-bg: rgba(245, 158, 11, 0.12);
+      --status-red: #ef4444;
+      --status-red-bg: rgba(239, 68, 68, 0.12);
+
+      --radius-md: 10px;
+      --radius-lg: 14px;
+    }
+
+    [data-theme="dark"] {
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.14);
+      --accent-border: rgba(99, 102, 241, 0.45);
+
+      --bg-page: #0b0f19;
+      --bg-card: #111827;
+      --bg-subtle: #1e293b;
+      --bg-input: #0f172a;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --border-color: #1f2937;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+
+      --status-green: #34d399;
+      --status-green-bg: rgba(52, 211, 153, 0.15);
+      --status-yellow: #fbbf24;
+      --status-yellow-bg: rgba(251, 191, 36, 0.15);
+      --status-red: #f87171;
+      --status-red-bg: rgba(248, 113, 113, 0.15);
+    }
+
+    /* ==========================================================================
+       2. RESET & TIPOGRAFI DASAR
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       3. ANIMASI & AKSESIBILITAS (REDUCED MOTION)
+       ========================================================================== */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseUpdate {
+      0% { border-color: var(--accent); background-color: var(--accent-soft); }
+      100% { border-color: var(--border-color); background-color: var(--bg-card); }
+    }
+
+    @keyframes flowDash {
+      to { stroke-dashoffset: -24; }
+    }
+
+    .card-fade-in {
+      animation: fadeIn 0.35s ease forwards;
+    }
+
+    .card-flash {
+      animation: pulseUpdate 0.6s ease;
+    }
+
+    .flow-active {
+      stroke-dasharray: 6 6;
+      animation: flowDash 0.8s linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* ==========================================================================
+       4. HALAMAN LOGIN
+       ========================================================================== */
+    #login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background-color: var(--bg-page);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .login-logo {
+      height: 44px;
+      width: auto;
+      object-fit: contain;
+      margin-bottom: 1rem;
+      background: #ffffff;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.375rem;
+    }
+
+    .form-control {
+      width: 100%;
+      min-height: 42px;
+      padding: 0.5rem 0.75rem;
+      font-family: inherit;
+      font-size: 0.875rem;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .form-control:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-height: 40px;
+      padding: 0.5rem 1rem;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent-border);
+      background: var(--bg-subtle);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-success {
+      background: var(--status-green);
+      color: #ffffff;
+      border-color: var(--status-green);
+    }
+
+    .btn-danger {
+      background: var(--status-red);
+      color: #ffffff;
+      border-color: var(--status-red);
+    }
+
+    .btn-warning {
+      background: var(--status-yellow);
+      color: #ffffff;
+      border-color: var(--status-yellow);
+    }
+
+    .btn-icon {
+      width: 40px;
+      padding: 0;
+    }
+
+    /* ==========================================================================
+       5. HEADER & NAVIGASI PANEL
+       ========================================================================== */
+    .app-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-top {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .brand-logo {
+      height: 38px;
+      width: auto;
+      object-fit: contain;
+      background: #ffffff;
+      padding: 3px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+
+    .brand-title {
+      font-size: 1.125rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .pill-green { background: var(--status-green-bg); color: var(--status-green); border-color: transparent; }
+    .pill-yellow { background: var(--status-yellow-bg); color: var(--status-yellow); border-color: transparent; }
+    .pill-red { background: var(--status-red-bg); color: var(--status-red); border-color: transparent; }
+
+    .clock-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 0.35rem 0.65rem;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    /* Bar Navigasi Panel */
+    .nav-bar {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+      display: flex;
+      gap: 0.25rem;
+      overflow-x: auto;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.75rem 1rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      min-height: 44px;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* ==========================================================================
+       6. KONTAINER UTAMA & GRID KARTU
+       ========================================================================== */
+    .main-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem;
+    }
+
+    .panel-section {
+      display: none;
+    }
+
+    .panel-section.active {
+      display: block;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.15rem;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .card:hover {
+      border-color: var(--accent-border);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.65rem;
+      color: var(--text-secondary);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+
+    .card-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .metric-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 0.4rem;
+    }
+
+    .metric-val {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .metric-unit {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Progress Bar Horizontal */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.75rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.4s ease, background-color 0.3s ease;
+    }
+
+    /* Indikator LED Bulat Modbus */
+    .led-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.35rem;
+    }
+
+    .led-circle {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: all 0.25s ease;
+    }
+
+    .led-circle.on {
+      background: var(--status-green);
+      box-shadow: 0 0 12px var(--status-green);
+    }
+
+    /* ==========================================================================
+       7. TABEL KELOMPOK FASA L1/L2/L3 & DATALOG
+       ========================================================================== */
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* ==========================================================================
+       8. PANEL SYNCHRON & SINGLE LINE DIAGRAM (SLD)
+       ========================================================================== */
+    .synchron-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    @media (max-width: 960px) {
+      .synchron-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sld-container {
+      width: 100%;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+      padding: 0.5rem 0;
+    }
+
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       9. PANEL KONTROL GENSET (DSE8610)
+       ========================================================================== */
+    .control-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .control-buttons {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    /* ==========================================================================
+       10. DRAWER KONFIGURASI & MODAL KONFIRMASI & TOAST
+       ========================================================================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 50;
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop.open {
+      display: flex;
+    }
+
+    .drawer-panel {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-card);
+      height: 100%;
+      overflow-y: auto;
+      padding: 1.5rem;
+      border-left: 1px solid var(--border-color);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-width: 340px;
+    }
+
+    .toast {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-left: 4px solid var(--accent);
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-md);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      font-size: 0.8125rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .toast.success { border-left-color: var(--status-green); }
+    .toast.warning { border-left-color: var(--status-yellow); }
+    .toast.error { border-left-color: var(--status-red); }
+
+    .alert-banner {
+      background: var(--status-yellow-bg);
+      border: 1px solid var(--status-yellow);
+      color: var(--text-primary);
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-md);
+      margin-bottom: 1rem;
+      font-size: 0.8125rem;
+      display: none;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .app-footer {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      margin-top: 2rem;
+      border-top: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       HALAMAN LOGIN OPERATOR
+       ======================================================================== -->
+  <div id="login-screen">
+    <div class="login-card card-fade-in">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <img
+          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJUAAACUCAMAAACtIJvYAAAAilBMVEX////+AAL+AAD6AAD8///+/Pv88fD7q6n87ez7Jyn95+b8xcT81tX89vb6x8X7n578vr/+RUP9IiH8fHr7paX7kI/6W1r6NjX7sa75LzD6srP9EA/84N/829r6uLj8lpX7hoP6S0z6zsz5aGf5cHD6Fxf6VVP7ZWL7Ojz7iIr7wrz4REX5d3H7foFFs+5gAAAOS0lEQVR4nO1cd5eqPBOXSUBAsFBsqNh1r7vf/+u9pJJAaFvufc57ds7+saKEXybTJ2Q0+qVf+qVf+jHC9O8/QQUO2w8mh3WS58fjW54n28Mk8O1/iSn05+nytYosC5AFABb5B6Fo9Vqmcz/8B4jsYBx7CDhZkuQV5MVJ8FeZFgZvz4g+G0pCSENI/o2eb8FfYhkO0oUlGIKe9/fjbJYQmr3Fj0VmAUEkgFloke5/HpMzOd0oouy5TCc7Jyx5gUfYDp3dNL2vMpVnt9PE+VFMbrKii3W7rs8tS+NO8yVZULmWq7H7Y2bDnd3I4myu07BLjLHt5wukMmzm/ggme+wRTKvtDveyl9iZPEDhlzf+fo20px4RpqVZ2cPQzL3dJYPSZmym34sLu1eyHPezfnXk7A9Jeozjy+MRx8d0dgjcCh/PJ4Vf1vU7l9HeRsQ2PdSpusH24nGLZZWGy/Iuh72jQMMHTxWv71tGJ7aoNzlJBbfn8UnY8dKuW8KcLqmN4siwf7XKZUTv32Qlphl7NKx29Cn2+QNV4OhEvtwcysXC66j8zsqm32EkZkjIRRSQz7uL1QZJAnsmYrHs0d5D5VfZ7MuYnEspFdaUXAmsLkgCFxpLSxvGoCjj5Yur6CxVthzIJX/RCxV5OjpJH2hfVVjLL8EKPE2YGeuvPVFRXEfBLiwlgXyxCT4ParfSAMA7vZr3RkXZ4gtYbwrbueZ8hqZ0dtQcsaE8hhWZETTgQn8ErFyFhaafA7X3GKhYTBIQ1SqMBjCLKMmMmwL7osLyPsWt/Y2BmuHwLphFPQ4+DkJV3JZyGxFe1Fg6+oRs+QuLgyqEXjCLifukn20on4/eOLecSIX18luebyTnxDg1ptxJGA640O/c1zBeFbBSPmxwU2GdhhqId7587JPNrAEs2Ow+Bi5hAUvIVqLyGa7DQOU0KRByao/OPNtjijNMC+nzrQOHpVo7gHwIqAnLVD7E5/2LO2i2Evg5lFmF9+Ox2W6jwhpiH3yP3vIQdnknQiTI2IXDQHknt0ZsNLzW3EXUW+KZXYGNiEX2peYg5tjcTzALrsw+2EttDS89w0C8ZUIlwuGd4gz5Eg7yOhLAmN171vRQXO0iatOLMISJJ9ZiBHgxBobD7Du7F/HV0qwweL1ya0wNsFRaadjZGNaEXZ4NR2WJNXS1KcGlT2w6p+u34fOyY12w4c6uu6/PMIubh5lmtKx5NyjnSYVqzTCNkqppEsuw/gyzPIbK32jMWnSb+BnNpjivR+ea/MCRy9td/6ZWyTKhQgkbNtUzo85APiTJLmRcAsN6NAweZ5amSsUDL0mSHKN2QwYrpiy+LllZF7Pe6M+4I8AmhyeYNUpU4fD25Cq2t5t2dvGR9WAI3tpB0RUHj9vPs2nmgITJPyn5wVYokh7q126OmGjowZDUrQbKQTFsToOeiWjJl2E9eGU1qy6K6vOBSZZ90iUrb7MONpEVdHPqS6SOIWPbqUxgX8og91ZmLRn+3MhCM62pA+SK4t8ahufBH/FNHBY8lLm2M4s7Mrfyoza/QxyncOM4b9InQDIR4GkLLJVB3HbJYlOyH7q8L0eNRFYEIOWmrnnKYhlGxPJQ/7RSRrHjVlTcDI8r1ZzGQAun1C0Hgg3NI3PTTyAcLVVrKc3ajGmhrvRHQaQzqzEqtQl34NS9DkWmXqIgTq2IMJRxJq0mXviNk44KNcn7mS4GZ8O4fejYlqMQkYeTUujeZ623crmtZpXnBuMQI2L92T3hqW1kPVgjUT18lIO6TcrL72Uxwrky4LsZFU0BBX/3HWEdZIokue8FY3NbDBt2oGLPr9gGeJmd4TmDkgdvndW8pdqcmBRu/Crchh21o2JFlHCpo8r0ArWghMQwGTNFdmfprCxqMEbnGXhruxcq/oxUR9VgSElkLAzPtFVg+TB69cJNM1iNC37hcUc4w23DWtcnZI6UqV1gYYpWmGsc/aTX9LE726BoGd/bxUomSnLmog1rAkXTdMQW1152gyIRa22QydGzmmJS3lIEkf76vD4GaEm9ARgKWvgApYdzeiVWAOv6OE6QnjaZiJglGqJIt83zOj4/AZ6UyfaKhk3eNbB3dM0PBl4RqybSvXO/8gbczHrjnrd5fN8ghID+ZZv7NU0OZzo4SczZ3IuQB+5jctGlAI+GoR6Kteqb7YHXFHFj2w4d13f94s9xlJYYHgOTk/BcQBFBINW0S30Ymo2KhP3SE5XVu0xQ0h6RtXLGS0tBQswj3OvtWRLuShvaOwWVcU9/ChFA/BFxxeNBLLWVz3r0TiILAJavu6u+qArRGghqhF+8fUdvfzIROBBUUVCb4ZQGJCwP3LcbZw1VNAxTGLyp+g0ReyJpDvE+kUYkFxIut4dlL4cdIlhBvrT0GDRjSHzigw0FhwNdDipv+NDZaRvMK9vfjx9Zzb4CMCPFwow6KlLmEEKy/l5U/nT8cVkhy2DzpSG+0eSqJlczkDFGEYf2BdWAyl3PCa1n6fV0Q22FEaH1tJJXr4LkCqqG9NQ4qmdCdUCW6m3ausGJgqqeUaSfRLUwoUr7S4DKq7Q6Dv4sqrsBVNjbN1RQtcrVEFSmWM3vb++QtoLfJu2xgVc9G+aWkisxaa+hUi3DdoBlMFUP0/6T4tGyfVPKLgodKCrWLJ33R2UZAr/RYgCqeYnKEPbNUelxzv09jmWI+/wBDovnW8zjTGpD0XoMq3zg/t5Z+HON2osB+v28QheA2TuzSIb1053ezSNTz6q9UlS5f8UiGdJ6MDWi/SfIquWovcigjvqq76jyW6tq1fvZPSTqswxRHy13CDv23j9Crke1hwGdVpG8NUXILJvgD+ltsEyV8j65pLyfmavw2pBNsMxrwRYk6DldMJgYPxtgV3hhkXZBTZmXnqV2JeUSVU1tcIKinncTA8mEfYeaslSfZvTMqPV1r1oVi1G4tJJD356mSNzm5NlgbFDQ6gevuCX9VsEQXZ1RkSBs+8ECi/krHENT9YNVijYMVdBvEQz1jysV2rzXrODGxApvmoSdbcuQPbieFmtbHcS/0XRd22zVjGrBy51qlVEnTCuQFleqXk14sGr+ZgYv+iS7tZsj7ufBJ6symispDtmUg7jFaulMKKPWKqzuhocmlS6u+XbepqC61VStHTGZY7+s9Fkahq2GfHhtrcTgfzpDP1iyBaQBA8QNBQtaARdhXI9MtV5VszeldOC0A5bIUFlAjupFBj4mtQ08aXG6fazcNiFpayntS6ejDi2LX+R3kDVWBlh3iZvrbl9Yy7oKHKoindvZLbwV7X3Wsy5J7Psj++B2hn6oGrOPYaG6fdzqIYRfwG8qL0y0VHxhZ0gpqvmSinnoQNv0UNon6gPbupaYrppIrMMOySr3Z3GakdRdCyJaTDxE3IXShKh1ZxEt2Ii2V4du16IYNmlNQHCjFBQKyHSONsh4ctVEOb2B57DtNgusSrxwZZeR6oWasnCQzSm2A6Z9fx/bZSEkq7X9WPWmIolESEmg3AbrUORGvLtNd8B07LKgClHa7Da5qORJoaw7Q6T4DrM/levM9+l27Ejhu3eEnrb0c/T+oPZ44UnoCEZ/Cnd1z1L37h3WYJeP3DfutKjIuhqQFYoovQc27YaX8VIhudBnp5PY3CR+OG+IHSoeorLvRXFFhp0gICN0GvL22RXGd9BFInIyi1ZVayqNH0UTnHs1XwIkxGgX0Y+mLKJKmNoDufL4aoIltnc1MEQtndeqkeWmGiq18OgBSuzMFFpiO486rIoo1OsSsJELvNdvB7jzCeGcirq369dHGNNfIzFd516z8RWpMpQ7UBl66bvlRCIsdoYhUwHMRHzHr3S+7rLaUdCHMqVp5cN1zHASikCLp4D6t/J4R1jqhnOqrIK2Xd5YBVV2ziiVQ9HcHclt/f13RxfMZY5WFlxc9T2M4gu10OSb642wET8oa3TKezDhhYlJvbzXTOwlFSizBVt5r03LTTFuMv9QyiUIUA/J4yN9AGrdz1cnapIBjnLVk1Jo1eoX/mhylWUgx8072UojLrEkdugbCnz/Iyj1qXkkWjNqw6y5ICHSde4iAbJSRXL+QuLgV7R9DiuWdzoPJm1XhevzlsAQxA7OP3Sx7pLD4ZFNZTH4zZfyLaFYst1eI0ClFo2qu36rqESRpQhSi4Bezs5moD71llD5RpW0MPbI/bBgX7Jqj9prglzBbMu67ORdLlOPnrvt68Q3qcKpzGXwQbGffkcBXKow2pam0r+z7wzF9Z60eyK2FAeTAe5sQcCqJjh4wmaKnp9+U68w2yyhA+uj/p2/6KpEGFogKXuLHTZfOojAWTIdBq/K8F1XKYkkh8fKJJ8M0xffAC19TWGGtVUs/Ezb68X0tefVWFsmnNy4wfvyK+K2eLMYxIYISgGyNufk+izQqv1u8T+gRTzW+IHxWVjhb3izuBhvymVBaW9NI/bJD9bHpzz9Qxy1sTiugyo33GvGRTQb4pBbyInp294lqANS3kgk7/hP1kmepmk+G88DF9c9rh/zsxrAene+6/wIe30DiMbitb0i7b8PkAzsxhvhQm/r7zwMwb0SX1MkIzYOi3nXt440UjgVZ0cUa/utJyGMyKkRZL7LOXYLM4Xyvn51l7/KE1O++9QIQuG4wAV3diaDdZ+du+btnGd3JPlkbX7ghA1C/uymHHySPR+zvRMazwCxQz+5PMvzW37uNJIRkdtkpeAq7Ch6vc+2k8B3bIFmPz0kx2UmDi5iRmyV/NzJLYTYKTeqDS+4FnmrBaPnJsr0TUR/4ZQbSkG60JwNVElzO3/lRCBKYXDkpye1OmeIVn/t9CRGdpAYT5oqOUdPmvoHx4cpp3KpbpCeynX4J6dySVJOMDvm6Xj9z08wqxI7v+i/cubbL/3SL/2/0f8AR3fCeYqBf1kAAAAASUVORK5CYII="
+          alt="Logo Perusahaan"
+          class="login-logo"
+        />
+        <button type="button" class="btn btn-icon" id="login-theme-btn" title="Ganti Tema">
+          <i data-lucide="moon"></i>
+        </button>
+      </div>
+      <h1 style="font-size:1.25rem; font-weight:700; margin-bottom:0.25rem;">Dashboard Monitoring Genset</h1>
+      <p style="font-size:0.8125rem; color:var(--text-secondary); margin-bottom:1.5rem;">Masuk untuk memantau &amp; mengoperasikan unit pembangkit</p>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label" for="login-username">Username / Email Operator</label>
+          <input type="text" id="login-username" class="form-control" placeholder="Masukkan username (cth: admin)" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="login-password">Password</label>
+          <input type="password" id="login-password" class="form-control" placeholder="Masukkan password" required autocomplete="current-password" />
+        </div>
+        <div id="login-error" style="color:var(--status-red); font-size:0.8125rem; margin-bottom:0.75rem; display:none;"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;" id="login-submit-btn">
+          <i data-lucide="log-in" style="width:16px;height:16px;"></i>
+          Masuk ke Sistem
+        </button>
+      </form>
+      <p style="font-size:0.75rem; color:var(--text-muted); margin-top:1rem; text-align:center;">
+        Akun lokal default: <strong>admin</strong> / <strong>admin123</strong> (atau akun Supabase Auth)
+      </p>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       APLIKASI UTAMA (SETELAH LOGIN)
+       ======================================================================== -->
+  <div id="app-shell" style="display:none;">
+    
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand-box">
+          <img
+            src="data:image/png;base64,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"
+            alt="Logo Perusahaan"
+            class="brand-logo"
+          />
+          <div>
+            <div class="brand-title">Dashboard Monitoring Genset</div>
+            <div class="brand-subtitle">
+              <span>Data realtime</span>
+              <span>•</span>
+              <span id="active-operator-label">Operator: -</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <div class="clock-badge tabular-nums" id="live-clock">--/--/---- --:--:--</div>
+          
+          <div class="status-pill" id="mqtt-status-pill" title="Status Koneksi MQTT">
+            <span class="status-dot"></span>
+            <span id="mqtt-status-text">Belum dikonfigurasi</span>
+          </div>
+
+          <div class="status-pill" id="db-status-pill" title="Status Database Supabase">
+            <i data-lucide="database" style="width:13px;height:13px;"></i>
+            <span id="db-status-text">DB: –</span>
+          </div>
+
+          <button type="button" class="btn btn-icon" id="theme-toggle-btn" title="Ganti Tema Terang/Gelap">
+            <i data-lucide="moon" id="theme-icon"></i>
+          </button>
+
+          <button type="button" class="btn btn-icon" id="settings-open-btn" title="Pengaturan Koneksi">
+            <i data-lucide="settings"></i>
+          </button>
+
+          <button type="button" class="btn" id="logout-btn" title="Keluar Sistem">
+            <i data-lucide="log-out" style="width:16px;height:16px;"></i>
+            <span>Keluar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL NAVIGASI -->
+      <nav class="nav-bar" aria-label="Navigasi Panel">
+        <button class="nav-tab active" data-panel="panel-overview">
+          <i data-lucide="layout-dashboard" style="width:16px;height:16px;"></i>
+          <span>Overview &amp; Synchron</span>
+        </button>
+        <button class="nav-tab" data-panel="panel-genset1">
+          <i data-lucide="zap" style="width:16px;height:16px;"></i>
+          <span>Genset 1 (DSE8610)</span>
+        </button>
+        <button class="nav-tab" data-panel="panel-genset2">
+          <i data-lucide="zap" style="width:16px;height:16px;"></i>
+          <span>Genset 2 (DSE8610)</span>
+        </button>
+        <button class="nav-tab" data-panel="panel-pln">
+          <i data-lucide="utility-pole" style="width:16px;height:16px;"></i>
+          <span>PLN (PM5350)</span>
+        </button>
+        <button class="nav-tab" data-panel="panel-history">
+          <i data-lucide="history" style="width:16px;height:16px;"></i>
+          <span>Riwayat &amp; Datalog</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- KONTEN UTAMA -->
+    <main class="main-container">
+      
+      <!-- Peringatan Mixed Content HTTPS/WS -->
+      <div id="ssl-warning-banner" class="alert-banner">
+        <i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0;"></i>
+        <span>Peringatan Keamanan: Halaman dibuka melalui <strong>HTTPS</strong> namun SSL MQTT dimatikan. Browser modern memblokir koneksi <code>ws://</code> dari halaman HTTPS. Aktifkan SSL (WSS) di Pengaturan.</span>
+      </div>
+
+      <!-- ====================================================================
+           PANEL 1: OVERVIEW & ANIMASI SYNCHRON
+           ==================================================================== -->
+      <section id="panel-overview" class="panel-section active">
+        <div class="section-header">
+          <div class="section-title">
+            <i data-lucide="git-merge" style="width:18px;height:18px;color:var(--accent);"></i>
+            <span>Single Line Diagram &amp; Animasi Proses Synchron</span>
+          </div>
+          <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+            <span id="sync-status-badge" class="sync-badge pill-yellow">MENUNGGU DATA SYNC</span>
+            <button type="button" class="btn" id="btn-sim-sync" title="Simulasi animasi proses sinkronisasi untuk pengujian visual">
+              <i data-lucide="play-circle" style="width:16px;height:16px;"></i>
+              <span>Simulasi Synchron</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="synchron-grid">
+          <!-- Single Line Diagram SVG dengan Animasi Aliran Daya -->
+          <div class="card">
+            <div class="card-top">
+              <span>DIAGRAM ALIRAN DAYA &amp; STATUS BREAKER (2 GENSET + 1 PLN)</span>
+              <span class="tabular-nums" id="bus-summary-text">Busbar: – V | – Hz</span>
+            </div>
+            <div class="sld-container">
+              <svg viewBox="0 0 760 320" width="100%" style="min-width:600px; height:auto;">
+                <!-- Label Sumber -->
+                <rect x="40" y="16" width="160" height="58" rx="8" fill="var(--bg-subtle)" stroke="var(--border-color)" stroke-width="1.5" />
+                <text x="120" y="38" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="700">GENSET 1 (DSE8610)</text>
+                <text id="sld-g1-val" x="120" y="58" text-anchor="middle" fill="var(--accent)" font-size="12" font-weight="600">– V | – kW</text>
+
+                <rect x="300" y="16" width="160" height="58" rx="8" fill="var(--bg-subtle)" stroke="var(--border-color)" stroke-width="1.5" />
+                <text x="380" y="38" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="700">GENSET 2 (DSE8610)</text>
+                <text id="sld-g2-val" x="380" y="58" text-anchor="middle" fill="var(--accent)" font-size="12" font-weight="600">– V | – kW</text>
+
+                <rect x="560" y="16" width="160" height="58" rx="8" fill="var(--bg-subtle)" stroke="var(--border-color)" stroke-width="1.5" />
+                <text x="640" y="38" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="700">PLN (PM5350)</text>
+                <text id="sld-pln-val" x="640" y="58" text-anchor="middle" fill="var(--accent)" font-size="12" font-weight="600">– V | – kW</text>
+
+                <!-- Jalur Atas ke Breaker -->
+                <line id="line-g1-top" x1="120" y1="74" x2="120" y2="120" stroke="var(--text-muted)" stroke-width="3" />
+                <line id="line-g2-top" x1="380" y1="74" x2="380" y2="120" stroke="var(--text-muted)" stroke-width="3" />
+                <line id="line-pln-top" x1="640" y1="74" x2="640" y2="120" stroke="var(--text-muted)" stroke-width="3" />
+
+                <!-- Breaker G1 -->
+                <rect x="98" y="120" width="44" height="36" rx="6" fill="var(--bg-card)" stroke="var(--border-color)" stroke-width="1.5" />
+                <line id="cb-g1-blade" x1="120" y1="152" x2="106" y2="126" stroke="var(--status-red)" stroke-width="3.5" stroke-linecap="round" />
+                <text id="cb-g1-label" x="150" y="142" fill="var(--text-secondary)" font-size="11" font-weight="600">GCB 1: OPEN</text>
+
+                <!-- Breaker G2 -->
+                <rect x="358" y="120" width="44" height="36" rx="6" fill="var(--bg-card)" stroke="var(--border-color)" stroke-width="1.5" />
+                <line id="cb-g2-blade" x1="380" y1="152" x2="366" y2="126" stroke="var(--status-red)" stroke-width="3.5" stroke-linecap="round" />
+                <text id="cb-g2-label" x="410" y="142" fill="var(--text-secondary)" font-size="11" font-weight="600">GCB 2: OPEN</text>
+
+                <!-- Breaker PLN -->
+                <rect x="618" y="120" width="44" height="36" rx="6" fill="var(--bg-card)" stroke="var(--border-color)" stroke-width="1.5" />
+                <line id="cb-pln-blade" x1="640" y1="152" x2="640" y2="124" stroke="var(--status-green)" stroke-width="3.5" stroke-linecap="round" />
+                <text id="cb-pln-label" x="670" y="142" fill="var(--text-secondary)" font-size="11" font-weight="600">MCB PLN: CLOSE</text>
+
+                <!-- Jalur Breaker ke Main Busbar -->
+                <line id="line-g1-bot" x1="120" y1="156" x2="120" y2="215" stroke="var(--text-muted)" stroke-width="3" />
+                <line id="line-g2-bot" x1="380" y1="156" x2="380" y2="215" stroke="var(--text-muted)" stroke-width="3" />
+                <line id="line-pln-bot" x1="640" y1="156" x2="640" y2="215" stroke="var(--status-green)" stroke-width="3" class="flow-active" />
+
+                <!-- Main Busbar -->
+                <line id="main-busbar" x1="60" y1="215" x2="700" y2="215" stroke="var(--status-green)" stroke-width="6" stroke-linecap="round" />
+                <text x="65" y="205" fill="var(--text-secondary)" font-size="11" font-weight="700">MAIN SYNCHRON BUSBAR 400V / 50Hz</text>
+
+                <!-- Jalur ke Beban (Load) -->
+                <line id="line-load" x1="380" y1="215" x2="380" y2="262" stroke="var(--status-green)" stroke-width="3" class="flow-active" />
+                <rect x="275" y="262" width="210" height="44" rx="8" fill="var(--accent-soft)" stroke="var(--accent-border)" stroke-width="1.5" />
+                <text id="sld-load-val" x="380" y="288" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="700">BEBAN TOTAL: – kW</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Synchroscope Visual -->
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div class="card-top">
+              <span>SYNCHROSCOPE (PHASE ANGLE)</span>
+              <i data-lucide="compass" style="width:16px;height:16px;color:var(--accent);"></i>
+            </div>
+            <div style="display:flex; justify-content:center; align-items:center; margin:0.25rem 0;">
+              <svg viewBox="0 0 200 200" width="175" height="175">
+                <circle cx="100" cy="100" r="84" fill="var(--bg-subtle)" stroke="var(--border-color)" stroke-width="2" />
+                <!-- Zona Hijau 12 Jam (In-Phase Window ±10 deg) -->
+                <path d="M 85 18 A 84 84 0 0 1 115 18" fill="none" stroke="var(--status-green)" stroke-width="8" stroke-linecap="round" />
+                <text x="100" y="34" text-anchor="middle" fill="var(--status-green)" font-size="10" font-weight="700">0° SYNC</text>
+                <text x="34" y="104" text-anchor="middle" fill="var(--text-muted)" font-size="9">SLOW</text>
+                <text x="166" y="104" text-anchor="middle" fill="var(--text-muted)" font-size="9">FAST</text>
+                
+                <!-- Jarum Synchroscope Berputar -->
+                <g id="synchroscope-needle" transform="rotate(0 100 100)">
+                  <line x1="100" y1="100" x2="100" y2="26" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" />
+                  <circle cx="100" cy="26" r="4" fill="var(--accent)" />
+                </g>
+                <circle cx="100" cy="100" r="8" fill="var(--text-primary)" />
+              </svg>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem; text-align:center; background:var(--bg-subtle); padding:0.6rem; border-radius:var(--radius-md); font-size:0.75rem;">
+              <div>
+                <div style="color:var(--text-secondary);">Δ Tegangan</div>
+                <div class="tabular-nums" style="font-weight:700;" id="sync-delta-v">– V</div>
+              </div>
+              <div>
+                <div style="color:var(--text-secondary);">Δ Frekuensi</div>
+                <div class="tabular-nums" style="font-weight:700;" id="sync-delta-f">– Hz</div>
+              </div>
+              <div>
+                <div style="color:var(--text-secondary);">Sudut Fasa</div>
+                <div class="tabular-nums" style="font-weight:700;" id="sync-phase-deg">0°</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ringkasan Cepat 3 Sumber -->
+        <div class="section-header">
+          <div class="section-title">
+            <i data-lucide="activity" style="width:18px;height:18px;color:var(--accent);"></i>
+            <span>Ringkasan Beban &amp; Status Unit</span>
+          </div>
+        </div>
+        <div class="metrics-grid">
+          <div class="card">
+            <div class="card-top">
+              <span>Genset 1 — Status &amp; Daya</span>
+              <span id="ov-g1-state" class="status-pill">STANDBY</span>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="ov-g1-kw">–</span>
+              <span class="metric-unit">kW</span>
+              <span style="margin-left:auto; font-size:0.8125rem; color:var(--text-secondary);" class="tabular-nums" id="ov-g1-rpm">– RPM</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span>Genset 2 — Status &amp; Daya</span>
+              <span id="ov-g2-state" class="status-pill">STANDBY</span>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="ov-g2-kw">–</span>
+              <span class="metric-unit">kW</span>
+              <span style="margin-left:auto; font-size:0.8125rem; color:var(--text-secondary);" class="tabular-nums" id="ov-g2-rpm">– RPM</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span>PLN Incoming (PM5350)</span>
+              <span id="ov-pln-state" class="status-pill pill-green">AKTIF</span>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="ov-pln-kw">–</span>
+              <span class="metric-unit">kW</span>
+              <span style="margin-left:auto; font-size:0.8125rem; color:var(--text-secondary);" class="tabular-nums" id="ov-pln-hz">– Hz</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           PANEL 2: GENSET 1 (DSE8610 MKII) — TELEMETRI & KONTROL
+           ==================================================================== -->
+      <section id="panel-genset1" class="panel-section">
+        <div class="section-header">
+          <div class="section-title">
+            <i data-lucide="cpu" style="width:18px;height:18px;color:var(--accent);"></i>
+            <span>Kontrol &amp; Monitoring Genset 1 (DSE8610 MKII)</span>
+          </div>
+          <span class="status-pill" id="g1-engine-status-pill">MESIN BERHENTI</span>
+        </div>
+
+        <!-- Baris Kontrol Jarak Jauh DSE8610 -->
+        <div class="control-bar">
+          <div>
+            <div style="font-weight:700; font-size:0.875rem;">Panel Kontrol Jarak Jauh DSE8610 MKII — Genset 1</div>
+            <div style="font-size:0.75rem; color:var(--text-secondary);">Perintah dikirim ke topik MQTT dengan konfirmasi keamanan</div>
+          </div>
+          <div class="control-buttons">
+            <button type="button" class="btn btn-success" onclick="confirmCommand('genset1', 'START', 'Menyalakan Genset 1 (Remote Start)')">
+              <i data-lucide="play" style="width:15px;height:15px;"></i> START
+            </button>
+            <button type="button" class="btn btn-danger" onclick="confirmCommand('genset1', 'STOP', 'Mematikan Genset 1 (Remote Stop)')">
+              <i data-lucide="square" style="width:15px;height:15px;"></i> STOP
+            </button>
+            <button type="button" class="btn btn-primary" onclick="confirmCommand('genset1', 'AUTO', 'Mengubah Mode Genset 1 ke AUTO')">
+              <i data-lucide="refresh-cw" style="width:15px;height:15px;"></i> AUTO
+            </button>
+            <button type="button" class="btn" onclick="confirmCommand('genset1', 'MANUAL', 'Mengubah Mode Genset 1 ke MANUAL')">
+              <i data-lucide="hand" style="width:15px;height:15px;"></i> MANUAL
+            </button>
+            <button type="button" class="btn btn-warning" onclick="confirmCommand('genset1', 'GCB_TOGGLE', 'Membuka / Menutup Breaker Genset 1 (GCB)')">
+              <i data-lucide="toggle-right" style="width:15px;height:15px;"></i> CLOSE/OPEN GCB
+            </button>
+          </div>
+        </div>
+
+        <!-- Container Kartu Utama Genset 1 (Dirender via JS agar identik & presisi) -->
+        <div id="g1-cards-container"></div>
+      </section>
+
+      <!-- ====================================================================
+           PANEL 3: GENSET 2 (DSE8610 MKII) — TELEMETRI & KONTROL
+           ==================================================================== -->
+      <section id="panel-genset2" class="panel-section">
+        <div class="section-header">
+          <div class="section-title">
+            <i data-lucide="cpu" style="width:18px;height:18px;color:var(--accent);"></i>
+            <span>Kontrol &amp; Monitoring Genset 2 (DSE8610 MKII)</span>
+          </div>
+          <span class="status-pill" id="g2-engine-status-pill">MESIN BERHENTI</span>
+        </div>
+
+        <!-- Baris Kontrol Jarak Jauh DSE8610 -->
+        <div class="control-bar">
+          <div>
+            <div style="font-weight:700; font-size:0.875rem;">Panel Kontrol Jarak Jauh DSE8610 MKII — Genset 2</div>
+            <div style="font-size:0.75rem; color:var(--text-secondary);">Perintah dikirim ke topik MQTT dengan konfirmasi keamanan</div>
+          </div>
+          <div class="control-buttons">
+            <button type="button" class="btn btn-success" onclick="confirmCommand('genset2', 'START', 'Menyalakan Genset 2 (Remote Start)')">
+              <i data-lucide="play" style="width:15px;height:15px;"></i> START
+            </button>
+            <button type="button" class="btn btn-danger" onclick="confirmCommand('genset2', 'STOP', 'Mematikan Genset 2 (Remote Stop)')">
+              <i data-lucide="square" style="width:15px;height:15px;"></i> STOP
+            </button>
+            <button type="button" class="btn btn-primary" onclick="confirmCommand('genset2', 'AUTO', 'Mengubah Mode Genset 2 ke AUTO')">
+              <i data-lucide="refresh-cw" style="width:15px;height:15px;"></i> AUTO
+            </button>
+            <button type="button" class="btn" onclick="confirmCommand('genset2', 'MANUAL', 'Mengubah Mode Genset 2 ke MANUAL')">
+              <i data-lucide="hand" style="width:15px;height:15px;"></i> MANUAL
+            </button>
+            <button type="button" class="btn btn-warning" onclick="confirmCommand('genset2', 'GCB_TOGGLE', 'Membuka / Menutup Breaker Genset 2 (GCB)')">
+              <i data-lucide="toggle-right" style="width:15px;height:15px;"></i> CLOSE/OPEN GCB
+            </button>
+          </div>
+        </div>
+
+        <!-- Container Kartu Utama Genset 2 -->
+        <div id="g2-cards-container"></div>
+      </section>
+
+      <!-- ====================================================================
+           PANEL 4: MONITORING PLN (SCHNEIDER POWERLOGIC PM5350)
+           ==================================================================== -->
+      <section id="panel-pln" class="panel-section">
+        <div class="section-header">
+          <div class="section-title">
+            <i data-lucide="utility-pole" style="width:18px;height:18px;color:var(--accent);"></i>
+            <span>Monitoring Jaringan PLN — Power Meter Schneider PM5350</span>
+          </div>
+          <span class="status-pill pill-green" id="pln-supply-pill">SUPLAI PLN NORMAL</span>
+        </div>
+
+        <div class="metrics-grid" style="margin-bottom:1rem;">
+          <div class="card">
+            <div class="card-top">
+              <span>Frekuensi PLN</span>
+              <div class="card-icon"><i data-lucide="activity" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="pln-freq">–</span>
+              <span class="metric-unit">HZ</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="pln-freq-bar"></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span>Daya Aktif Total PLN</span>
+              <div class="card-icon"><i data-lucide="zap" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="pln-p_total">–</span>
+              <span class="metric-unit">KW</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span>Power Factor (Cos φ)</span>
+              <div class="card-icon"><i data-lucide="gauge" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="pln-pf">–</span>
+              <span class="metric-unit">PF</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span>Total Energi Impor</span>
+              <div class="card-icon"><i data-lucide="bar-chart-3" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="pln-kwh">–</span>
+              <span class="metric-unit">kWh</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel 3 Fasa PLN (L1 / L2 / L3) -->
+        <div class="table-wrapper" style="margin-bottom:1rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter Fasa (PM5350)</th>
+                <th>Fasa L1</th>
+                <th>Fasa L2</th>
+                <th>Fasa L3</th>
+                <th>Satuan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Tegangan Fasa-Netral (L-N)</strong></td>
+                <td class="tabular-nums" id="pln-v_l1n">–</td>
+                <td class="tabular-nums" id="pln-v_l2n">–</td>
+                <td class="tabular-nums" id="pln-v_l3n">–</td>
+                <td>VAC</td>
+              </tr>
+              <tr>
+                <td><strong>Tegangan Antar Fasa (L-L)</strong></td>
+                <td class="tabular-nums" id="pln-v_l12">–</td>
+                <td class="tabular-nums" id="pln-v_l23">–</td>
+                <td class="tabular-nums" id="pln-v_l31">–</td>
+                <td>VAC</td>
+              </tr>
+              <tr>
+                <td><strong>Arus Tiap Fasa</strong></td>
+                <td class="tabular-nums" id="pln-i_l1">–</td>
+                <td class="tabular-nums" id="pln-i_l2">–</td>
+                <td class="tabular-nums" id="pln-i_l3">–</td>
+                <td>A</td>
+              </tr>
+              <tr>
+                <td><strong>Daya Aktif Tiap Fasa</strong></td>
+                <td class="tabular-nums" id="pln-p_l1">–</td>
+                <td class="tabular-nums" id="pln-p_l2">–</td>
+                <td class="tabular-nums" id="pln-p_l3">–</td>
+                <td>KW</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           PANEL 5: RIWAYAT DATA & DATALOG (SUPABASE)
+           ==================================================================== -->
+      <section id="panel-history" class="panel-section">
+        <div class="section-header">
+          <div class="section-title">
+            <i data-lucide="database" style="width:18px;height:18px;color:var(--accent);"></i>
+            <span>Riwayat Data &amp; Analitik Operasi (Supabase)</span>
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <select id="history-range-select" class="form-control" style="width:auto;">
+              <option value="1h">1 jam terakhir</option>
+              <option value="24h" selected>24 jam terakhir</option>
+              <option value="7d">7 hari terakhir</option>
+              <option value="custom">Kustom</option>
+            </select>
+            <button type="button" class="btn" id="history-reload-btn">
+              <i data-lucide="refresh-cw" style="width:15px;height:15px;"></i>
+              <span>Muat ulang</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Rentang Kustom -->
+        <div id="custom-range-box" class="card" style="display:none; margin-bottom:1rem;">
+          <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+            <div>
+              <label class="form-label" for="custom-from">Dari (Waktu Lokal)</label>
+              <input type="datetime-local" id="custom-from" class="form-control" />
+            </div>
+            <div>
+              <label class="form-label" for="custom-to">Sampai (Waktu Lokal)</label>
+              <input type="datetime-local" id="custom-to" class="form-control" />
+            </div>
+            <button type="button" class="btn btn-primary" id="custom-apply-btn">Terapkan</button>
+          </div>
+        </div>
+
+        <!-- 4 Kartu Ringkasan Riwayat Sesuai Permintaan Khusus -->
+        <div class="metrics-grid" style="margin-bottom:1rem;">
+          <div class="card">
+            <div class="card-top">
+              <span>Jam Operasi (RPM &gt; 0)</span>
+              <div class="card-icon"><i data-lucide="clock" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="sum-op-hours">–</span>
+              <span class="metric-unit">Jam</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span>Estimasi Energi (∫ P_total dt)</span>
+              <div class="card-icon"><i data-lucide="battery-charging" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="sum-energy-kwh">–</span>
+              <span class="metric-unit">kWh</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span>Beban Tertinggi</span>
+              <div class="card-icon"><i data-lucide="trending-up" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="sum-peak-kw">–</span>
+              <span class="metric-unit">kW</span>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:0.25rem;" id="sum-peak-time">Waktu: –</div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span>Baterai Terendah</span>
+              <div class="card-icon"><i data-lucide="battery-warning" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="sum-min-batt">–</span>
+              <span class="metric-unit">VDC</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grafik Tren Riwayat (Chart.js) -->
+        <div class="card" style="margin-bottom:1rem;">
+          <div class="card-top">
+            <span>GRAFIK TREN DAYA TOTAL (KW) &amp; PUTARAN MESIN (RPM)</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="history-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Tabel Datalog dengan Pencarian, Filter Tanggal, Pagination, Unduh CSV -->
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap; flex:1;">
+              <input type="text" id="datalog-search" class="form-control" style="max-width:260px;" placeholder="Cari data di tabel..." />
+              <input type="date" id="datalog-date-filter" class="form-control" style="max-width:180px;" title="Filter tanggal" />
+            </div>
+            <button type="button" class="btn btn-primary" id="datalog-csv-btn">
+              <i data-lucide="download" style="width:15px;height:15px;"></i>
+              <span>Unduh CSV</span>
+            </button>
+          </div>
+
+          <div class="table-wrapper">
+            <table id="datalog-table">
+              <thead id="datalog-thead">
+                <tr><th>Waktu (created_at)</th><th>Status</th></tr>
+              </thead>
+              <tbody id="datalog-tbody">
+                <tr><td colspan="2" style="text-align:center; color:var(--text-secondary);">Belum ada data riwayat atau tabel Supabase belum diatur di Pengaturan.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.85rem; flex-wrap:wrap; gap:0.5rem;">
+            <span style="font-size:0.8125rem; color:var(--text-secondary);" id="datalog-page-info">Menampilkan 0 data</span>
+            <div style="display:flex; gap:0.4rem;">
+              <button type="button" class="btn" id="datalog-prev-btn">Sebelumnya</button>
+              <button type="button" class="btn" id="datalog-next-btn">Berikutnya</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="app-footer">
+      © 2026 PPA SITE BA DEPARTEMENT PLANT SECTION SUPPORT
+    </footer>
+  </div>
+
+  <!-- ========================================================================
+       DRAWER KONFIGURASI (PENGATURAN MQTT, TOPIK, SUPABASE)
+       ======================================================================== -->
+  <div id="settings-drawer" class="drawer-backdrop">
+    <div class="drawer-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+        <h2 style="font-size:1.125rem; font-weight:700;">Pengaturan Koneksi</h2>
+        <button type="button" class="btn btn-icon" id="settings-close-btn">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <form id="settings-form">
+        <h3 style="font-size:0.875rem; font-weight:700; color:var(--accent); margin-bottom:0.75rem;">1. Broker MQTT (EMQX)</h3>
+        <div class="form-group">
+          <label class="form-label">Host Broker</label>
+          <input type="text" id="cfg-mqtt-host" class="form-control" required />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label class="form-label">Port WebSocket</label>
+            <input type="number" id="cfg-mqtt-port" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Path (opsional)</label>
+            <input type="text" id="cfg-mqtt-path" class="form-control" placeholder="/mqtt atau kosong" />
+          </div>
+        </div>
+        <div class="form-group" style="display:flex; align-items:center; gap:0.5rem;">
+          <input type="checkbox" id="cfg-mqtt-ssl" style="width:18px;height:18px;" />
+          <label for="cfg-mqtt-ssl" style="font-size:0.875rem; font-weight:600;">Gunakan SSL / TLS (WSS)</label>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label class="form-label">Username MQTT</label>
+            <input type="text" id="cfg-mqtt-user" class="form-control" placeholder="Opsional" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password MQTT</label>
+            <input type="password" id="cfg-mqtt-pass" class="form-control" placeholder="Opsional" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Client ID (kosong = acak otomatis)</label>
+          <input type="text" id="cfg-mqtt-clientid" class="form-control" placeholder="Otomatis dash-xxxxxxxx" />
+        </div>
+
+        <h3 style="font-size:0.875rem; font-weight:700; color:var(--accent); margin:1.25rem 0 0.75rem;">2. Topik MQTT</h3>
+        <div class="form-group">
+          <label class="form-label">Topik Genset 1 (Telemetry)</label>
+          <input type="text" id="cfg-topic-g1" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Topik Genset 2 (Telemetry)</label>
+          <input type="text" id="cfg-topic-g2" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Topik PLN PM5350 (Telemetry)</label>
+          <input type="text" id="cfg-topic-pln" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Topik Status Synchron</label>
+          <input type="text" id="cfg-topic-sync" class="form-control" required />
+        </div>
+
+        <h3 style="font-size:0.875rem; font-weight:700; color:var(--accent); margin:1.25rem 0 0.75rem;">3. Database Riwayat (Supabase)</h3>
+        <div class="form-group">
+          <label class="form-label">Supabase Project URL</label>
+          <input type="url" id="cfg-sb-url" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Publishable / Anon Key</label>
+          <input type="text" id="cfg-sb-key" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nama Tabel Datalog</label>
+          <input type="text" id="cfg-sb-table" class="form-control" placeholder="Contoh: genset_telemetry" />
+        </div>
+
+        <div style="display:flex; gap:0.5rem; margin-top:1.5rem;">
+          <button type="submit" class="btn btn-primary" style="flex:1;">Simpan &amp; Terapkan</button>
+          <button type="button" class="btn" id="settings-reset-btn">Reset Default</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL KONFIRMASI PERINTAH REMOTE GENSET
+       ======================================================================== -->
+  <div id="cmd-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex; align-items:center; gap:0.6rem; color:var(--status-yellow); margin-bottom:0.75rem;">
+        <i data-lucide="shield-alert" style="width:22px;height:22px;"></i>
+        <h3 style="font-size:1rem; font-weight:700; color:var(--text-primary);">Konfirmasi Operasi Jarak Jauh</h3>
+      </div>
+      <p id="cmd-modal-desc" style="font-size:0.875rem; color:var(--text-secondary); margin-bottom:1.25rem;">
+        Apakah Anda yakin ingin mengirim perintah ini?
+      </p>
+      <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+        <button type="button" class="btn" id="cmd-cancel-btn">Batal</button>
+        <button type="button" class="btn btn-primary" id="cmd-confirm-btn">Ya, Kirim Perintah</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTAINER TOAST NOTIFIKASI -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ========================================================================
+       LOGIKA JAVASCRIPT UTAMA
+       ======================================================================== -->
+  <script>
+    /* ========================================================================
+       1. KONFIGURASI UTAMA (CONFIG)
+       ======================================================================== */
+    const CONFIG = {
+      mqtt: {
+        host: "q6051a8b.ala.asia-southeast1.emqxsl.com",
+        port: 8084,
+        path: "",
+        ssl: true,
+        username: "",
+        password: "",
+        clientId: ""
+      },
+      topics: {
+        genset1Telemetry: "esp32dash/250505/esp32-dse8610-01/telemetry",
+        genset1Cmd: "esp32dash/250505/esp32-dse8610-01/cmd",
+        genset2Telemetry: "esp32dash/250505/esp32-dse8610-02/telemetry",
+        genset2Cmd: "esp32dash/250505/esp32-dse8610-02/cmd",
+        plnTelemetry: "esp32dash/250505/pm5350-pln/telemetry",
+        syncStatus: "esp32dash/250505/synchron/status"
+      },
+      supabase: {
+        url: "https://mabmypwoigexjdqqlidx.supabase.co",
+        key: "sb_publishable_Md-gwic0Xp3uokTd8Bsf2Q_XIiFuoZM",
+        table: ""
+      },
+      auth: {
+        defaultUser: "admin",
+        defaultPass: "admin123"
+      }
+    };
+
+    /* Definisi Label & Satuan Sesuai Spesifikasi */
+    const FIELD_META = {
+      charge_v: { label: "Charge v", unit: "VDC", decimals: 1 },
+      batt_v: { label: "Baterai", unit: "VDC", decimals: 1 },
+      rpm: { label: "Rpm", unit: "Rpm", decimals: 0 },
+      freq: { label: "Freq", unit: "HZ", decimals: 1 },
+      v_l1n: { label: "L1-N", unit: "VAC", decimals: 1 },
+      v_l2n: { label: "L2-N", unit: "VAC", decimals: 1 },
+      v_l3n: { label: "L3-N", unit: "VAC", decimals: 1 },
+      v_l12: { label: "L1-L2", unit: "VAC", decimals: 1 },
+      v_l23: { label: "L2-L3", unit: "VAC", decimals: 1 },
+      v_l31: { label: "L3-L1", unit: "VAC", decimals: 1 },
+      i_l1: { label: "ARUS L1", unit: "A", decimals: 1 },
+      i_l2: { label: "ARUS L2", unit: "A", decimals: 1 },
+      i_l3: { label: "ARUS L3", unit: "A", decimals: 1 },
+      i_earth: { label: "Arus Earth", unit: "A", decimals: 1 },
+      p_l1: { label: "DAYA L1", unit: "KW", decimals: 2 },
+      p_l2: { label: "DAYA L2", unit: "KW", decimals: 2 },
+      p_l3: { label: "DAYA L3", unit: "KW", decimals: 2 },
+      p_total: { label: "P total", unit: "KW", decimals: 2 },
+      modbus_ok: { label: "Modbus ok", unit: "", decimals: 0 },
+      rssi: { label: "Sinyal WiFi", unit: "dBm", decimals: 0 }
+    };
+
+    /* State Aplikasi */
+    let activeConfig = JSON.parse(JSON.stringify(CONFIG));
+    let mqttClient = null;
+    let currentUser = null;
+    let pendingCommand = null;
+    let syncSimTimer = null;
+    let historyAutoRefreshTimer = null;
+    let historyChartInstance = null;
+
+    /* Penyimpanan Sparkline (30 titik terakhir) & Nilai Terakhir untuk Animasi Count-up */
+    const sparklineBuffers = {
+      g1: { charge_v: [], batt_v: [] },
+      g2: { charge_v: [], batt_v: [] }
+    };
+    const lastNumericValues = {};
+
+    /* State Real-time untuk Overview & Synchron */
+    const liveState = {
+      g1: { rpm: 0, v_l12: 0, freq: 0, p_total: 0, gcbClosed: false },
+      g2: { rpm: 0, v_l12: 0, freq: 0, p_total: 0, gcbClosed: false },
+      pln: { v_l12: 400, freq: 50, p_total: 0, mcbClosed: true },
+      sync: { active: false, phaseDeg: 0, deltaV: 0, deltaF: 0, statusText: "STANDBY" }
+    };
+
+    /* State Datalog Riwayat */
+    let rawHistoryRows = [];
+    let filteredHistoryRows = [];
+    let currentDatalogPage = 1;
+    const ROWS_PER_PAGE = 10;
+
+    /* ========================================================================
+       2. UTILITAS PENYIMPANAN LOKAL & TEMA
+       ======================================================================== */
+    function safeStorageGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+
+    function safeStorageSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
+
+    function safeStorageRemove(key) {
+      try { localStorage.removeItem(key); } catch (e) {}
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      safeStorageSet("genset_theme", theme);
+      const iconName = theme === "dark" ? "sun" : "moon";
+      const mainIcon = document.getElementById("theme-icon");
+      const loginBtn = document.getElementById("login-theme-btn");
+      if (mainIcon) mainIcon.setAttribute("data-lucide", iconName);
+      if (loginBtn) loginBtn.innerHTML = `<i data-lucide="${iconName}"></i>`;
+      lucide.createIcons();
+      if (historyChartInstance) updateHistoryChartTheme();
+    }
+
+    function initTheme() {
+      const saved = safeStorageGet("genset_theme");
+      if (saved === "dark" || saved === "light") {
+        applyTheme(saved);
+      } else {
+        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(prefersDark ? "dark" : "light");
+      }
+    }
+
+    /* ========================================================================
+       3. NOTIFIKASI TOAST & JAM BERJALAN
+       ======================================================================== */
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      toast.className = `toast ${type}`;
+      const iconMap = {
+        success: "check-circle-2",
+        warning: "alert-triangle",
+        error: "x-circle",
+        info: "info"
+      };
+      toast.innerHTML = `<i data-lucide="${iconMap[type] || 'info'}" style="width:16px;height:16px;flex-shrink:0;"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 250);
+      }, 3500);
+    }
+
+    function startLiveClock() {
+      const clockEl = document.getElementById("live-clock");
+      function tick() {
+        const now = new Date();
+        const tanggal = now.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+        const jam = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        clockEl.textContent = `${tanggal} • ${jam}`;
+      }
+      tick();
+      setInterval(tick, 1000);
+    }
+
+    /* ========================================================================
+       4. SISTEM LOGIN OPERATOR (LOKAL & SUPABASE AUTH)
+       ======================================================================== */
+    function initAuth() {
+      const savedUser = safeStorageGet("genset_operator");
+      if (savedUser) {
+        currentUser = savedUser;
+        showAppShell();
+      }
+
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const userIn = document.getElementById("login-username").value.trim();
+        const passIn = document.getElementById("login-password").value;
+        const errEl = document.getElementById("login-error");
+        const btn = document.getElementById("login-submit-btn");
+
+        errEl.style.display = "none";
+        btn.disabled = true;
+
+        // 1. Cek kredensial lokal bawaan
+        if (userIn === activeConfig.auth.defaultUser && passIn === activeConfig.auth.defaultPass) {
+          currentUser = userIn;
+          safeStorageSet("genset_operator", currentUser);
+          btn.disabled = false;
+          showAppShell();
+          showToast(`Selamat datang, ${currentUser}`, "success");
+          return;
+        }
+
+        // 2. Jika format email, coba autentikasi ke Supabase Auth
+        if (userIn.includes("@") && activeConfig.supabase.url && activeConfig.supabase.key) {
+          try {
+            const res = await fetch(`${activeConfig.supabase.url}/auth/v1/token?grant_type=password`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "apikey": activeConfig.supabase.key
+              },
+              body: JSON.stringify({ email: userIn, password: passIn })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              currentUser = data.user?.email || userIn;
+              safeStorageSet("genset_operator", currentUser);
+              btn.disabled = false;
+              showAppShell();
+              showToast(`Login Supabase berhasil: ${currentUser}`, "success");
+              return;
+            }
+          } catch (err) {
+            // Lanjut ke pesan gagal
+          }
+        }
+
+        btn.disabled = false;
+        errEl.textContent = "Username atau password tidak valid.";
+        errEl.style.display = "block";
+      });
+
+      document.getElementById("logout-btn").addEventListener("click", () => {
+        safeStorageRemove("genset_operator");
+        currentUser = null;
+        if (mqttClient) {
+          try { mqttClient.end(true); } catch (e) {}
+        }
+        document.getElementById("app-shell").style.display = "none";
+        document.getElementById("login-screen").style.display = "flex";
+        showToast("Anda telah keluar dari sistem.", "info");
+      });
+    }
+
+    function showAppShell() {
+      document.getElementById("login-screen").style.display = "none";
+      document.getElementById("app-shell").style.display = "block";
+      document.getElementById("active-operator-label").textContent = `Operator: ${currentUser}`;
+      lucide.createIcons();
+      connectMqtt();
+      loadHistoryData(true);
+    }
+
+    /* ========================================================================
+       5. RENDER STRUKTUR KARTU GENSET (GENSET 1 & GENSET 2)
+       ======================================================================== */
+    function buildGensetCardsHTML(prefix) {
+      return `
+        <!-- Baris 1: Gauge RPM (0-1800), Charge V + Sparkline, Baterai + Sparkline, Freq + Progress -->
+        <div class="metrics-grid" style="margin-bottom:1rem;">
+          <!-- Gauge Jarum 0-1800 RPM dengan Pita Hijau 1455-1545 -->
+          <div class="card" id="${prefix}-card-rpm">
+            <div class="card-top">
+              <span>${FIELD_META.rpm.label}</span>
+              <span class="status-pill" id="${prefix}-rpm-badge">STOP</span>
+            </div>
+            <div style="display:flex; justify-content:center; align-items:center;">
+              <svg viewBox="0 0 220 130" width="210" height="125">
+                <!-- Busur Latar 0 - 1800 RPM (180 derajat: dari kiri (-90) ke kanan (+90)) -->
+                <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="var(--bg-subtle)" stroke-width="14" stroke-linecap="round" />
+                <!-- Pita Hijau 1455 - 1545 RPM (sudut 145.5° s/d 154.5° dari kiri) -->
+                <path d="M 184.2 59.1 A 90 90 0 0 1 191.2 71.3" fill="none" stroke="var(--status-green)" stroke-width="14" />
+                <!-- Jarum Gauge -->
+                <g id="${prefix}-rpm-needle" transform="rotate(-90 110 110)" style="transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);">
+                  <polygon points="107,110 113,110 110,28" fill="var(--accent)" />
+                </g>
+                <circle cx="110" cy="110" r="7" fill="var(--text-primary)" />
+                <text x="110" y="92" text-anchor="middle" fill="var(--text-primary)" font-size="20" font-weight="700" class="tabular-nums" id="${prefix}-val-rpm">–</text>
+                <text x="110" y="106" text-anchor="middle" fill="var(--text-secondary)" font-size="10" font-weight="600">${FIELD_META.rpm.unit}</text>
+                <text x="20" y="126" text-anchor="middle" fill="var(--text-muted)" font-size="9">0</text>
+                <text x="200" y="126" text-anchor="middle" fill="var(--text-muted)" font-size="9">1800</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Charge v + Sparkline -->
+          <div class="card" id="${prefix}-card-charge_v">
+            <div class="card-top">
+              <span>${FIELD_META.charge_v.label}</span>
+              <div class="card-icon"><i data-lucide="battery-charging" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-charge_v">–</span>
+              <span class="metric-unit">${FIELD_META.charge_v.unit}</span>
+            </div>
+            <svg viewBox="0 0 200 42" width="100%" height="42" style="margin-top:0.5rem; overflow:visible;">
+              <polyline id="${prefix}-spark-charge_v" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
+            </svg>
+          </div>
+
+          <!-- Baterai + Sparkline -->
+          <div class="card" id="${prefix}-card-batt_v">
+            <div class="card-top">
+              <span>${FIELD_META.batt_v.label}</span>
+              <div class="card-icon"><i data-lucide="battery" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-batt_v">–</span>
+              <span class="metric-unit">${FIELD_META.batt_v.unit}</span>
+            </div>
+            <svg viewBox="0 0 200 42" width="100%" height="42" style="margin-top:0.5rem; overflow:visible;">
+              <polyline id="${prefix}-spark-batt_v" fill="none" stroke="var(--status-green)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
+            </svg>
+          </div>
+
+          <!-- Freq + Progress Bar Horizontal (45 - 55 Hz) -->
+          <div class="card" id="${prefix}-card-freq">
+            <div class="card-top">
+              <span>${FIELD_META.freq.label}</span>
+              <div class="card-icon"><i data-lucide="activity" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-freq">–</span>
+              <span class="metric-unit">${FIELD_META.freq.unit}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="${prefix}-bar-freq"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--text-muted); margin-top:0.25rem;">
+              <span>45 Hz</span><span>50 Hz</span><span>55 Hz</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Baris 2: P total (+ Persentase Beban 100 kW), Tegangan L-L (L1-L2, L2-L3, L3-L1) -->
+        <div class="metrics-grid" style="margin-bottom:1rem;">
+          <div class="card" id="${prefix}-card-p_total">
+            <div class="card-top">
+              <span>${FIELD_META.p_total.label}</span>
+              <span class="status-pill pill-green tabular-nums" id="${prefix}-load-pct">0% Beban</span>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-p_total">–</span>
+              <span class="metric-unit">${FIELD_META.p_total.unit}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="${prefix}-bar-load"></div>
+            </div>
+            <div style="font-size:0.7rem; color:var(--text-secondary); margin-top:0.3rem;">Kapasitas nominal: 100 kW</div>
+          </div>
+
+          <div class="card" id="${prefix}-card-v_l12">
+            <div class="card-top">
+              <span>${FIELD_META.v_l12.label}</span>
+              <div class="card-icon"><i data-lucide="zap" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-v_l12">–</span>
+              <span class="metric-unit">${FIELD_META.v_l12.unit}</span>
+            </div>
+          </div>
+
+          <div class="card" id="${prefix}-card-v_l23">
+            <div class="card-top">
+              <span>${FIELD_META.v_l23.label}</span>
+              <div class="card-icon"><i data-lucide="zap" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-v_l23">–</span>
+              <span class="metric-unit">${FIELD_META.v_l23.unit}</span>
+            </div>
+          </div>
+
+          <div class="card" id="${prefix}-card-v_l31">
+            <div class="card-top">
+              <span>${FIELD_META.v_l31.label}</span>
+              <div class="card-icon"><i data-lucide="zap" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-v_l31">–</span>
+              <span class="metric-unit">${FIELD_META.v_l31.unit}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Baris 3: Kelompok Tabel Tegangan L-N, Arus, dan Daya per Fasa L1 / L2 / L3 -->
+        <div class="table-wrapper" style="margin-bottom:1rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter Per Fasa</th>
+                <th>L1</th>
+                <th>L2</th>
+                <th>L3</th>
+                <th>Satuan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Tegangan Fasa-Netral (L1-N / L2-N / L3-N)</strong></td>
+                <td class="tabular-nums" id="${prefix}-val-v_l1n">–</td>
+                <td class="tabular-nums" id="${prefix}-val-v_l2n">–</td>
+                <td class="tabular-nums" id="${prefix}-val-v_l3n">–</td>
+                <td>VAC</td>
+              </tr>
+              <tr>
+                <td><strong>Arus (ARUS L1 / ARUS L2 / ARUS L3)</strong></td>
+                <td class="tabular-nums" id="${prefix}-val-i_l1">–</td>
+                <td class="tabular-nums" id="${prefix}-val-i_l2">–</td>
+                <td class="tabular-nums" id="${prefix}-val-i_l3">–</td>
+                <td>A</td>
+              </tr>
+              <tr>
+                <td><strong>Daya Aktif (DAYA L1 / DAYA L2 / DAYA L3)</strong></td>
+                <td class="tabular-nums" id="${prefix}-val-p_l1">–</td>
+                <td class="tabular-nums" id="${prefix}-val-p_l2">–</td>
+                <td class="tabular-nums" id="${prefix}-val-p_l3">–</td>
+                <td>KW</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Baris 4: Arus Earth, Modbus ok (LED Bulat), Sinyal WiFi -->
+        <div class="metrics-grid">
+          <div class="card" id="${prefix}-card-i_earth">
+            <div class="card-top">
+              <span>${FIELD_META.i_earth.label}</span>
+              <div class="card-icon"><i data-lucide="shield-check" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-i_earth">–</span>
+              <span class="metric-unit">${FIELD_META.i_earth.unit}</span>
+            </div>
+          </div>
+
+          <div class="card" id="${prefix}-card-modbus_ok">
+            <div class="card-top">
+              <span>${FIELD_META.modbus_ok.label}</span>
+              <div class="card-icon"><i data-lucide="cable" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="led-wrapper">
+              <div class="led-circle" id="${prefix}-led-modbus_ok"></div>
+              <span class="metric-val" style="font-size:1.35rem;" id="${prefix}-val-modbus_ok">–</span>
+            </div>
+          </div>
+
+          <div class="card" id="${prefix}-card-rssi">
+            <div class="card-top">
+              <span>${FIELD_META.rssi.label}</span>
+              <div class="card-icon"><i data-lucide="wifi" style="width:16px;height:16px;"></i></div>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-val tabular-nums" id="${prefix}-val-rssi">–</span>
+              <span class="metric-unit">${FIELD_META.rssi.unit}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="${prefix}-bar-rssi"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ========================================================================
+       6. PEMBARUAN DATA REAL-TIME & ANIMASI COUNT-UP & SPARKLINE
+       ======================================================================== */
+    function resolveNestedKey(obj, dottedKey) {
+      if (!obj || typeof obj !== "object") return undefined;
+      if (Object.prototype.hasOwnProperty.call(obj, dottedKey)) return obj[dottedKey];
+      return dottedKey.split(".").reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined), obj);
+    }
+
+    function animateCountUp(el, targetVal, decimals) {
+      if (targetVal === null || targetVal === undefined || Number.isNaN(Number(targetVal))) {
+        el.textContent = "–";
+        return;
+      }
+      const end = Number(targetVal);
+      const id = el.id;
+      const start = lastNumericValues[id] !== undefined ? lastNumericValues[id] : end;
+      lastNumericValues[id] = end;
+
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(end - start) < 0.001) {
+        el.textContent = end.toFixed(decimals);
+        return;
+      }
+
+      const duration = 400;
+      const startTime = performance.now();
+      function step(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = start + (end - start) * eased;
+        el.textContent = current.toFixed(decimals);
+        if (progress < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function flashCard(cardId) {
+      const card = document.getElementById(cardId);
+      if (!card) return;
+      card.classList.remove("card-flash");
+      void card.offsetWidth;
+      card.classList.add("card-flash");
+    }
+
+    function updateSparkline(prefix, key, val) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return;
+      const buf = sparklineBuffers[prefix][key];
+      buf.push(Number(val));
+      if (buf.length > 30) buf.shift();
+
+      const poly = document.getElementById(`${prefix}-spark-${key}`);
+      if (!poly || buf.length < 2) return;
+
+      const min = Math.min(...buf);
+      const max = Math.max(...buf);
+      const span = max - min || 1;
+      const points = buf.map((v, idx) => {
+        const x = (idx / (buf.length - 1)) * 200;
+        const y = 38 - ((v - min) / span) * 32;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      poly.setAttribute("points", points);
+    }
+
+    function updateGensetTelemetry(prefix, payload) {
+      // Cek minimal ada satu key yang dikenal
+      const knownKeys = Object.keys(FIELD_META);
+      const hasKnown = knownKeys.some((k) => resolveNestedKey(payload, k) !== undefined);
+      if (!hasKnown) return;
+
+      knownKeys.forEach((key) => {
+        const rawVal = resolveNestedKey(payload, key);
+        if (rawVal === undefined) return;
+
+        const valEl = document.getElementById(`${prefix}-val-${key}`);
+        flashCard(`${prefix}-card-${key}`);
+
+        if (key === "modbus_ok") {
+          const led = document.getElementById(`${prefix}-led-modbus_ok`);
+          if (rawVal === null) {
+            if (valEl) valEl.textContent = "–";
+            if (led) led.classList.remove("on");
+          } else {
+            const isOn = Boolean(rawVal);
+            if (valEl) valEl.textContent = isOn ? "ON" : "OFF";
+            if (led) led.classList.toggle("on", isOn);
+          }
+          return;
+        }
+
+        if (rawVal === null) {
+          if (valEl) valEl.textContent = "–";
+          return;
+        }
+
+        const num = Number(rawVal);
+        const dec = FIELD_META[key].decimals;
+        if (valEl) animateCountUp(valEl, num, dec);
+
+        // Widget Khusus
+        if (key === "rpm") {
+          const clamped = Math.max(0, Math.min(1800, num));
+          const angle = -90 + (clamped / 1800) * 180;
+          const needle = document.getElementById(`${prefix}-rpm-needle`);
+          if (needle) needle.setAttribute("transform", `rotate(${angle.toFixed(1)} 110 110)`);
+
+          const isRunning = num > 0;
+          const badge = document.getElementById(`${prefix}-rpm-badge`);
+          const headerPill = document.getElementById(`${prefix}-engine-status-pill`);
+          const statusLabel = isRunning ? "MESIN BERJALAN" : "MESIN BERHENTI";
+          if (badge) {
+            badge.textContent = isRunning ? "BERJALAN" : "STOP";
+            badge.className = `status-pill ${isRunning ? "pill-green" : ""}`;
+          }
+          if (headerPill) {
+            headerPill.textContent = statusLabel;
+            headerPill.className = `status-pill ${isRunning ? "pill-green" : ""}`;
+          }
+
+          liveState[prefix].rpm = num;
+          liveState[prefix].gcbClosed = num >= 1455 && num <= 1545;
+        }
+
+        if (key === "charge_v" || key === "batt_v") {
+          updateSparkline(prefix, key, num);
+        }
+
+        if (key === "freq") {
+          const pct = Math.max(0, Math.min(100, ((num - 45) / 10) * 100));
+          const bar = document.getElementById(`${prefix}-bar-freq`);
+          if (bar) bar.style.width = `${pct}%`;
+          liveState[prefix].freq = num;
+        }
+
+        if (key === "p_total") {
+          const pct = Math.max(0, Math.min(100, (num / 100) * 100));
+          const pctEl = document.getElementById(`${prefix}-load-pct`);
+          const bar = document.getElementById(`${prefix}-bar-load`);
+          if (pctEl) pctEl.textContent = `${pct.toFixed(1)}% Beban`;
+          if (bar) {
+            bar.style.width = `${pct}%`;
+            bar.style.backgroundColor = pct > 85 ? "var(--status-red)" : pct > 70 ? "var(--status-yellow)" : "var(--accent)";
+          }
+          liveState[prefix].p_total = num;
+        }
+
+        if (key === "v_l12") {
+          liveState[prefix].v_l12 = num;
+        }
+
+        if (key === "rssi") {
+          const pct = Math.max(0, Math.min(100, ((num + 100) / 70) * 100));
+          const bar = document.getElementById(`${prefix}-bar-rssi`);
+          if (bar) bar.style.width = `${pct}%`;
+        }
+      });
+
+      refreshOverviewAndSld();
+    }
+
+    function updatePlnTelemetry(payload) {
+      const fields = ["freq", "p_total", "pf", "kwh", "v_l1n", "v_l2n", "v_l3n", "v_l12", "v_l23", "v_l31", "i_l1", "i_l2", "i_l3", "p_l1", "p_l2", "p_l3"];
+      fields.forEach((f) => {
+        const val = resolveNestedKey(payload, f);
+        if (val === undefined) return;
+        const el = document.getElementById(`pln-${f}`);
+        if (!el) return;
+        if (val === null) {
+          el.textContent = "–";
+          return;
+        }
+        const dec = f === "pf" ? 2 : f === "freq" ? 1 : 1;
+        animateCountUp(el, Number(val), dec);
+      });
+
+      if (payload.freq !== undefined && payload.freq !== null) {
+        const pct = Math.max(0, Math.min(100, ((Number(payload.freq) - 45) / 10) * 100));
+        document.getElementById("pln-freq-bar").style.width = `${pct}%`;
+        liveState.pln.freq = Number(payload.freq);
+      }
+      if (payload.p_total !== undefined && payload.p_total !== null) {
+        liveState.pln.p_total = Number(payload.p_total);
+      }
+      if (payload.v_l12 !== undefined && payload.v_l12 !== null) {
+        liveState.pln.v_l12 = Number(payload.v_l12);
+        liveState.pln.mcbClosed = Number(payload.v_l12) > 320;
+      }
+
+      refreshOverviewAndSld();
+    }
+
+    function refreshOverviewAndSld() {
+      const { g1, g2, pln, sync } = liveState;
+
+      // Update Kartu Overview
+      document.getElementById("ov-g1-kw").textContent = g1.p_total ? g1.p_total.toFixed(1) : "–";
+      document.getElementById("ov-g1-rpm").textContent = `${g1.rpm || 0} RPM`;
+      const ovG1State = document.getElementById("ov-g1-state");
+      ovG1State.textContent = g1.rpm > 0 ? "RUNNING" : "STANDBY";
+      ovG1State.className = `status-pill ${g1.rpm > 0 ? "pill-green" : ""}`;
+
+      document.getElementById("ov-g2-kw").textContent = g2.p_total ? g2.p_total.toFixed(1) : "–";
+      document.getElementById("ov-g2-rpm").textContent = `${g2.rpm || 0} RPM`;
+      const ovG2State = document.getElementById("ov-g2-state");
+      ovG2State.textContent = g2.rpm > 0 ? "RUNNING" : "STANDBY";
+      ovG2State.className = `status-pill ${g2.rpm > 0 ? "pill-green" : ""}`;
+
+      document.getElementById("ov-pln-kw").textContent = pln.p_total ? pln.p_total.toFixed(1) : "–";
+      document.getElementById("ov-pln-hz").textContent = `${pln.freq ? pln.freq.toFixed(1) : "–"} Hz`;
+
+      // Update SLD SVG
+      document.getElementById("sld-g1-val").textContent = `${g1.v_l12.toFixed(0)} V | ${g1.p_total.toFixed(1)} kW`;
+      document.getElementById("sld-g2-val").textContent = `${g2.v_l12.toFixed(0)} V | ${g2.p_total.toFixed(1)} kW`;
+      document.getElementById("sld-pln-val").textContent = `${pln.v_l12.toFixed(0)} V | ${pln.p_total.toFixed(1)} kW`;
+
+      const totalLoad = (g1.gcbClosed ? g1.p_total : 0) + (g2.gcbClosed ? g2.p_total : 0) + (pln.mcbClosed ? pln.p_total : 0);
+      document.getElementById("sld-load-val").textContent = `BEBAN TOTAL: ${totalLoad.toFixed(1)} kW`;
+      document.getElementById("bus-summary-text").textContent = `Busbar: ${Math.max(g1.v_l12, g2.v_l12, pln.v_l12).toFixed(1)} V | ${pln.freq.toFixed(1)} Hz`;
+
+      // Breaker G1
+      const cbG1 = document.getElementById("cb-g1-blade");
+      const lblG1 = document.getElementById("cb-g1-label");
+      const lnG1Bot = document.getElementById("line-g1-bot");
+      if (g1.gcbClosed) {
+        cbG1.setAttribute("x2", "120"); cbG1.setAttribute("y2", "124"); cbG1.setAttribute("stroke", "var(--status-green)");
+        lblG1.textContent = "GCB 1: CLOSE";
+        lnG1Bot.setAttribute("stroke", "var(--status-green)"); lnG1Bot.classList.add("flow-active");
+      } else {
+        cbG1.setAttribute("x2", "106"); cbG1.setAttribute("y2", "126"); cbG1.setAttribute("stroke", "var(--status-red)");
+        lblG1.textContent = "GCB 1: OPEN";
+        lnG1Bot.setAttribute("stroke", "var(--text-muted)"); lnG1Bot.classList.remove("flow-active");
+      }
+
+      // Breaker G2
+      const cbG2 = document.getElementById("cb-g2-blade");
+      const lblG2 = document.getElementById("cb-g2-label");
+      const lnG2Bot = document.getElementById("line-g2-bot");
+      if (g2.gcbClosed) {
+        cbG2.setAttribute("x2", "380"); cbG2.setAttribute("y2", "124"); cbG2.setAttribute("stroke", "var(--status-green)");
+        lblG2.textContent = "GCB 2: CLOSE";
+        lnG2Bot.setAttribute("stroke", "var(--status-green)"); lnG2Bot.classList.add("flow-active");
+      } else {
+        cbG2.setAttribute("x2", "366"); cbG2.setAttribute("y2", "126"); cbG2.setAttribute("stroke", "var(--status-red)");
+        lblG2.textContent = "GCB 2: OPEN";
+        lnG2Bot.setAttribute("stroke", "var(--text-muted)"); lnG2Bot.classList.remove("flow-active");
+      }
+
+      // Synchroscope
+      const needle = document.getElementById("synchroscope-needle");
+      if (needle) needle.setAttribute("transform", `rotate(${sync.phaseDeg} 100 100)`);
+      document.getElementById("sync-delta-v").textContent = `${sync.deltaV.toFixed(1)} V`;
+      document.getElementById("sync-delta-f").textContent = `${sync.deltaF.toFixed(2)} Hz`;
+      document.getElementById("sync-phase-deg").textContent = `${Math.round(sync.phaseDeg)}°`;
+
+      const syncBadge = document.getElementById("sync-status-badge");
+      if (g1.gcbClosed && g2.gcbClosed) {
+        syncBadge.textContent = "PARALLEL / SYNCHRONIZED";
+        syncBadge.className = "sync-badge pill-green";
+      } else if (sync.active) {
+        syncBadge.textContent = "PROSES SYNCHRONIZING...";
+        syncBadge.className = "sync-badge pill-yellow";
+      } else {
+        syncBadge.textContent = sync.statusText;
+        syncBadge.className = "sync-badge pill-yellow";
+      }
+    }
+
+    /* Simulasi Animasi Synchron (untuk pengujian visual operator) */
+    function initSyncSimulation() {
+      const btn = document.getElementById("btn-sim-sync");
+      btn.addEventListener("click", () => {
+        if (syncSimTimer) {
+          clearInterval(syncSimTimer);
+          syncSimTimer = null;
+          liveState.sync.active = false;
+          liveState.sync.statusText = "STANDBY";
+          btn.innerHTML = `<i data-lucide="play-circle" style="width:16px;height:16px;"></i><span>Simulasi Synchron</span>`;
+          lucide.createIcons();
+          refreshOverviewAndSld();
+          return;
+        }
+
+        showToast("Memulai simulasi proses sinkronisasi Genset 1 & Genset 2...", "info");
+        btn.innerHTML = `<i data-lucide="stop-circle" style="width:16px;height:16px;"></i><span>Hentikan Simulasi</span>`;
+        lucide.createIcons();
+
+        let angle = 140;
+        let dv = 12.5;
+        let df = 0.45;
+        liveState.sync.active = true;
+        liveState.g1.rpm = 1500;
+        liveState.g1.v_l12 = 400;
+        liveState.g1.p_total = 48.5;
+        liveState.g1.gcbClosed = true;
+
+        liveState.g2.rpm = 1485;
+        liveState.g2.v_l12 = 387.5;
+        liveState.g2.p_total = 0;
+        liveState.g2.gcbClosed = false;
+
+        syncSimTimer = setInterval(() => {
+          if (Math.abs(angle) > 2) {
+            angle *= 0.86;
+            dv *= 0.85;
+            df *= 0.85;
+            liveState.g2.rpm = Math.round(1500 - df * 30);
+            liveState.g2.v_l12 = 400 - dv;
+            liveState.sync.phaseDeg = angle;
+            liveState.sync.deltaV = dv;
+            liveState.sync.deltaF = df;
+            refreshOverviewAndSld();
+          } else {
+            // In-Phase Tercapai -> Close Breaker G2 & Load Sharing
+            liveState.sync.phaseDeg = 0;
+            liveState.sync.deltaV = 0.1;
+            liveState.sync.deltaF = 0.00;
+            liveState.sync.active = false;
+            liveState.g2.rpm = 1500;
+            liveState.g2.v_l12 = 400;
+            liveState.g2.gcbClosed = true;
+            liveState.g1.p_total = 24.5;
+            liveState.g2.p_total = 24.0;
+            refreshOverviewAndSld();
+            showToast("Synchron berhasil! GCB 2 tertutup dan beban terbagi seimbang.", "success");
+            clearInterval(syncSimTimer);
+            syncSimTimer = null;
+            btn.innerHTML = `<i data-lucide="play-circle" style="width:16px;height:16px;"></i><span>Simulasi Synchron</span>`;
+            lucide.createIcons();
+          }
+        }, 250);
+      });
+    }
+
+    /* ========================================================================
+       7. KONEKSI MQTT & KONTROL PERINTAH
+       ======================================================================== */
+    function setMqttStatus(state, text) {
+      const pill = document.getElementById("mqtt-status-pill");
+      const label = document.getElementById("mqtt-status-text");
+      label.textContent = text;
+      pill.className = "status-pill";
+      if (state === "connected") pill.classList.add("pill-green");
+      else if (state === "connecting") pill.classList.add("pill-yellow");
+      else if (state === "error" || state === "disconnected") pill.classList.add("pill-red");
+    }
+
+    function connectMqtt() {
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
+      }
+
+      const { host, port, path, ssl, username, password, clientId } = activeConfig.mqtt;
+      const sslBanner = document.getElementById("ssl-warning-banner");
+
+      if (window.location.protocol === "https:" && !ssl) {
+        sslBanner.style.display = "flex";
+      } else {
+        sslBanner.style.display = "none";
+      }
+
+      if (!host || !port) {
+        setMqttStatus("unconfigured", "Belum dikonfigurasi");
+        return;
+      }
+
+      const protocol = ssl ? "wss" : "ws";
+      const url = `${protocol}://${host}:${port}${path || ""}`;
+      const finalClientId = clientId && clientId.trim() !== ""
+        ? clientId.trim()
+        : "dash-" + Math.random().toString(36).substring(2, 10);
+
+      const options = {
+        clientId: finalClientId,
+        clean: true,
+        reconnectPeriod: 3000,
+        connectTimeout: 10000,
+        keepalive: 30
+      };
+
+      if (username && username.trim() !== "") {
+        options.username = username.trim();
+        options.password = password || "";
+      }
+
+      setMqttStatus("connecting", "Menghubungkan");
+
+      try {
+        mqttClient = mqtt.connect(url, options);
+
+        mqttClient.on("connect", () => {
+          setMqttStatus("connected", "Terhubung");
+          showToast("Terhubung ke broker MQTT EMQX", "success");
+
+          const topicsToSub = [
+            activeConfig.topics.genset1Telemetry,
+            activeConfig.topics.genset2Telemetry,
+            activeConfig.topics.plnTelemetry,
+            activeConfig.topics.syncStatus
+          ].filter(Boolean);
+
+          topicsToSub.forEach((t) => mqttClient.subscribe(t, { qos: 0 }));
+        });
+
+        mqttClient.on("reconnect", () => {
+          setMqttStatus("connecting", "Menghubungkan");
+        });
+
+        mqttClient.on("close", () => {
+          setMqttStatus("disconnected", "Terputus");
+        });
+
+        mqttClient.on("offline", () => {
+          setMqttStatus("disconnected", "Terputus");
+          showToast("Koneksi MQTT terputus. Mencoba menghubungkan ulang...", "warning");
+        });
+
+        mqttClient.on("error", (err) => {
+          setMqttStatus("error", "Error");
+          showToast(`MQTT Error: ${err?.message || "Gagal terhubung"}`, "error");
+        });
+
+        mqttClient.on("message", (topic, messageBuffer) => {
+          let payload;
+          try {
+            payload = JSON.parse(messageBuffer.toString());
+          } catch (e) {
+            return; // Abaikan pesan non-JSON
+          }
+          if (!payload || typeof payload !== "object") return;
+
+          if (topic === activeConfig.topics.genset1Telemetry) {
+            updateGensetTelemetry("g1", payload);
+          } else if (topic === activeConfig.topics.genset2Telemetry) {
+            updateGensetTelemetry("g2", payload);
+          } else if (topic === activeConfig.topics.plnTelemetry) {
+            updatePlnTelemetry(payload);
+          } else if (topic === activeConfig.topics.syncStatus) {
+            if (payload.phase_deg !== undefined) liveState.sync.phaseDeg = Number(payload.phase_deg);
+            if (payload.delta_v !== undefined) liveState.sync.deltaV = Number(payload.delta_v);
+            if (payload.delta_f !== undefined) liveState.sync.deltaF = Number(payload.delta_f);
+            if (payload.status) liveState.sync.statusText = String(payload.status);
+            refreshOverviewAndSld();
+          }
+        });
+      } catch (err) {
+        setMqttStatus("error", "Error");
+        showToast(`Gagal inisialisasi MQTT: ${err.message}`, "error");
+      }
+    }
+
+    function confirmCommand(unit, action, description) {
+      pendingCommand = { unit, action };
+      document.getElementById("cmd-modal-desc").textContent =
+        `Operator (${currentUser || "Admin"}) akan mengirim perintah: ${description}. Lanjutkan?`;
+      document.getElementById("cmd-modal").classList.add("open");
+    }
+
+    function initCommandModal() {
+      const modal = document.getElementById("cmd-modal");
+      document.getElementById("cmd-cancel-btn").addEventListener("click", () => {
+        pendingCommand = null;
+        modal.classList.remove("open");
+      });
+
+      document.getElementById("cmd-confirm-btn").addEventListener("click", () => {
+        if (!pendingCommand) return;
+        const { unit, action } = pendingCommand;
+        const topic = unit === "genset1" ? activeConfig.topics.genset1Cmd : activeConfig.topics.genset2Cmd;
+
+        if (!mqttClient || !mqttClient.connected) {
+          showToast("Gagal mengirim perintah: MQTT belum terhubung.", "error");
+          modal.classList.remove("open");
+          return;
+        }
+
+        const payload = JSON.stringify({
+          action,
+          unit,
+          operator: currentUser || "operator",
+          timestamp: new Date().toISOString()
+        });
+
+        mqttClient.publish(topic, payload, { qos: 1 }, (err) => {
+          if (err) {
+            showToast(`Perintah gagal dikirim: ${err.message}`, "error");
+          } else {
+            showToast(`Perintah ${action} terkirim ke ${unit.toUpperCase()}`, "success");
+          }
+        });
+
+        pendingCommand = null;
+        modal.classList.remove("open");
+      });
+    }
+
+    /* ========================================================================
+       8. RIWAYAT DATA SUPABASE & ANALITIK & DATALOG CSV
+       ======================================================================== */
+    function setDbStatus(state, text) {
+      const pill = document.getElementById("db-status-pill");
+      const label = document.getElementById("db-status-text");
+      label.textContent = text;
+      pill.className = "status-pill";
+      if (state === "ok") pill.classList.add("pill-green");
+      else if (state === "error") pill.classList.add("pill-red");
+    }
+
+    function getRangeBounds() {
+      const mode = document.getElementById("history-range-select").value;
+      const now = new Date();
+      if (mode === "custom") {
+        const fromVal = document.getElementById("custom-from").value;
+        const toVal = document.getElementById("custom-to").value;
+        if (!fromVal || !toVal) {
+          showToast("Pilih tanggal & jam Dari dan Sampai terlebih dahulu.", "warning");
+          return null;
+        }
+        const fromDate = new Date(fromVal);
+        const toDate = new Date(toVal);
+        if (fromDate >= toDate) {
+          showToast("Waktu 'Dari' harus lebih awal dari waktu 'Sampai'.", "error");
+          return null;
+        }
+        return { mode, startIso: fromDate.toISOString(), endIso: toDate.toISOString() };
+      }
+
+      const hoursMap = { "1h": 1, "24h": 24, "7d": 168 };
+      const start = new Date(now.getTime() - (hoursMap[mode] || 24) * 3600 * 1000);
+      return { mode, startIso: start.toISOString(), endIso: null };
+    }
+
+    async function loadHistoryData(fullReload = true) {
+      const { url, key, table } = activeConfig.supabase;
+      if (!url || !key || !table || table.trim() === "") {
+        setDbStatus("idle", "DB: Belum diatur");
+        return;
+      }
+
+      const bounds = getRangeBounds();
+      if (!bounds) return;
+
+      const params = new URLSearchParams();
+      params.append("select", "*");
+
+      if (!fullReload && rawHistoryRows.length > 0 && bounds.mode !== "custom") {
+        const lastRowTime = rawHistoryRows[rawHistoryRows.length - 1].created_at;
+        params.append("created_at", `gt.${lastRowTime}`);
+      } else {
+        params.append("created_at", `gte.${bounds.startIso}`);
+        if (bounds.endIso) {
+          params.append("created_at", `lte.${bounds.endIso}`);
+        }
+      }
+
+      params.append("order", "created_at.asc");
+      params.append("limit", "2000");
+
+      try {
+        const response = await fetch(`${url}/rest/v1/${encodeURIComponent(table.trim())}?${params.toString()}`, {
+          method: "GET",
+          headers: {
+            "apikey": key,
+            "Authorization": `Bearer ${key}`
+          }
+        });
+
+        if (!response.ok) {
+          let friendlyMsg = `Error HTTP ${response.status}`;
+          if (response.status === 401 || response.status === 403) {
+            friendlyMsg = "Akses ditolak (401/403): Periksa Publishable Key & kebijakan RLS Supabase.";
+          } else if (response.status === 404) {
+            friendlyMsg = "Tabel tidak ditemukan (404): Periksa nama tabel di Pengaturan.";
+          } else if (response.status === 400) {
+            friendlyMsg = "Query tidak valid (400): Periksa nama kolom pada tabel Supabase.";
+          }
+          setDbStatus("error", "DB: gagal");
+          showToast(friendlyMsg, "error");
+          return;
+        }
+
+        const newRows = await response.json();
+
+        if (fullReload) {
+          rawHistoryRows = Array.isArray(newRows) ? newRows : [];
+        } else if (Array.isArray(newRows) && newRows.length > 0) {
+          rawHistoryRows = rawHistoryRows.concat(newRows);
+          const cutoffMs = new Date(bounds.startIso).getTime();
+          rawHistoryRows = rawHistoryRows.filter((r) => new Date(r.created_at).getTime() >= cutoffMs);
+        }
+
+        setDbStatus("ok", `DB: ${rawHistoryRows.length} baris`);
+        computeHistorySummary(rawHistoryRows);
+        renderHistoryChart(rawHistoryRows);
+        applyDatalogFilters();
+      } catch (err) {
+        setDbStatus("error", "DB: gagal");
+        showToast(`Gagal mengambil data Supabase: ${err.message}`, "error");
+      }
+    }
+
+    function computeHistorySummary(rows) {
+      if (!rows || rows.length === 0) {
+        document.getElementById("sum-op-hours").textContent = "–";
+        document.getElementById("sum-energy-kwh").textContent = "–";
+        document.getElementById("sum-peak-kw").textContent = "–";
+        document.getElementById("sum-peak-time").textContent = "Waktu: –";
+        document.getElementById("sum-min-batt").textContent = "–";
+        return;
+      }
+
+      let totalOpMs = 0;
+      let totalKwh = 0;
+      let maxKw = -Infinity;
+      let maxKwTime = null;
+      let minBatt = Infinity;
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const rpm = Number(r.rpm);
+        const pTotal = Number(r.p_total);
+        const batt = Number(r.batt_v);
+
+        if (!Number.isNaN(pTotal) && r.p_total !== null && pTotal > maxKw) {
+          maxKw = pTotal;
+          maxKwTime = r.created_at;
+        }
+
+        if (!Number.isNaN(batt) && r.batt_v !== null && batt < minBatt) {
+          minBatt = batt;
+        }
+
+        if (i > 0) {
+          const dtMs = new Date(r.created_at).getTime() - new Date(rows[i - 1].created_at).getTime();
+          // Batasi interval maksimal 15 menit agar celah offline tidak dihitung sebagai operasi kontinu
+          if (dtMs > 0 && dtMs <= 15 * 60 * 1000) {
+            const dtHours = dtMs / 3600000;
+            if (!Number.isNaN(rpm) && rpm > 0) {
+              totalOpMs += dtMs;
+            }
+            const prevP = Number(rows[i - 1].p_total) || 0;
+            const currP = Number(r.p_total) || 0;
+            totalKwh += ((prevP + currP) / 2) * dtHours;
+          }
+        }
+      }
+
+      document.getElementById("sum-op-hours").textContent = (totalOpMs / 3600000).toFixed(2);
+      document.getElementById("sum-energy-kwh").textContent = totalKwh.toFixed(2);
+      document.getElementById("sum-peak-kw").textContent = maxKw > -Infinity ? maxKw.toFixed(2) : "–";
+      document.getElementById("sum-peak-time").textContent = maxKwTime
+        ? `Waktu: ${new Date(maxKwTime).toLocaleString("id-ID")}`
+        : "Waktu: –";
+      document.getElementById("sum-min-batt").textContent = minBatt < Infinity ? minBatt.toFixed(1) : "–";
+    }
+
+    function renderHistoryChart(rows) {
+      const ctx = document.getElementById("history-chart").getContext("2d");
+      if (historyChartInstance) historyChartInstance.destroy();
+
+      const labels = rows.map((r) => new Date(r.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
+      const kwData = rows.map((r) => (r.p_total !== null && r.p_total !== undefined ? Number(r.p_total) : null));
+      const rpmData = rows.map((r) => (r.rpm !== null && r.rpm !== undefined ? Number(r.rpm) : null));
+
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      const gridColor = isDark ? "#1f2937" : "#e2e8f0";
+      const textColor = isDark ? "#94a3b8" : "#475569";
+
+      historyChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "P total (KW)",
+              data: kwData,
+              borderColor: "#4f46e5",
+              backgroundColor: "rgba(79, 70, 229, 0.1)",
+              yAxisID: "y",
+              tension: 0.25,
+              pointRadius: 1.5,
+              fill: true
+            },
+            {
+              label: "Rpm (Rpm)",
+              data: rpmData,
+              borderColor: "#10b981",
+              yAxisID: "y1",
+              tension: 0.25,
+              pointRadius: 1.5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            x: { ticks: { color: textColor, maxTicksLimit: 12 }, grid: { color: gridColor } },
+            y: {
+              type: "linear",
+              position: "left",
+              title: { display: true, text: "Daya (kW)", color: textColor },
+              ticks: { color: textColor },
+              grid: { color: gridColor }
+            },
+            y1: {
+              type: "linear",
+              position: "right",
+              title: { display: true, text: "Putaran (RPM)", color: textColor },
+              ticks: { color: textColor },
+              grid: { drawOnChartArea: false }
+            }
+          },
+          plugins: {
+            legend: { labels: { color: textColor } }
+          }
+        }
+      });
+    }
+
+    function updateHistoryChartTheme() {
+      if (rawHistoryRows.length > 0) renderHistoryChart(rawHistoryRows);
+    }
+
+    function applyDatalogFilters() {
+      const query = document.getElementById("datalog-search").value.toLowerCase().trim();
+      const dateFilter = document.getElementById("datalog-date-filter").value;
+
+      // Urutkan terbaru di atas
+      const reversed = [...rawHistoryRows].reverse();
+      filteredHistoryRows = reversed.filter((row) => {
+        if (dateFilter) {
+          const localDateStr = new Date(row.created_at).toLocaleDateString("en-CA"); // YYYY-MM-DD
+          if (localDateStr !== dateFilter) return false;
+        }
+        if (query) {
+          const rowStr = JSON.stringify(row).toLowerCase();
+          if (!rowStr.includes(query)) return false;
+        }
+        return true;
+      });
+
+      currentDatalogPage = 1;
+      renderDatalogTable();
+    }
+
+    function renderDatalogTable() {
+      const thead = document.getElementById("datalog-thead");
+      const tbody = document.getElementById("datalog-tbody");
+      const infoEl = document.getElementById("datalog-page-info");
+
+      if (filteredHistoryRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; color:var(--text-secondary);">Tidak ada data log yang cocok.</td></tr>`;
+        infoEl.textContent = "Menampilkan 0 data";
+        return;
+      }
+
+      // Ambil semua kolom kecuali 'id'
+      const columns = Object.keys(filteredHistoryRows[0]).filter((col) => col !== "id");
+      thead.innerHTML = `<tr>${columns.map((col) => {
+        if (col === "created_at") return `<th>Waktu Lokal</th>`;
+        const meta = FIELD_META[col];
+        return `<th>${meta ? `${meta.label}${meta.unit ? ` (${meta.unit})` : ""}` : col}</th>`;
+      }).join("")}</tr>`;
+
+      const totalPages = Math.ceil(filteredHistoryRows.length / ROWS_PER_PAGE);
+      currentDatalogPage = Math.max(1, Math.min(currentDatalogPage, totalPages));
+      const startIdx = (currentDatalogPage - 1) * ROWS_PER_PAGE;
+      const pageRows = filteredHistoryRows.slice(startIdx, startIdx + ROWS_PER_PAGE);
+
+      tbody.innerHTML = pageRows.map((row) => {
+        return `<tr>${columns.map((col) => {
+          const val = row[col];
+          if (val === null || val === undefined) return `<td>–</td>`;
+          if (col === "created_at") return `<td class="tabular-nums">${new Date(val).toLocaleString("id-ID")}</td>`;
+          if (typeof val === "boolean") {
+            return `<td><span class="status-pill ${val ? "pill-green" : "pill-red"}">${val ? "ON" : "OFF"}</span></td>`;
+          }
+          return `<td class="tabular-nums">${val}</td>`;
+        }).join("")}</tr>`;
+      }).join("");
+
+      infoEl.textContent = `Halaman ${currentDatalogPage} dari ${totalPages} (Total ${filteredHistoryRows.length} baris)`;
+    }
+
+    function exportDatalogCsv() {
+      if (filteredHistoryRows.length === 0) {
+        showToast("Tidak ada data untuk diunduh.", "warning");
+        return;
+      }
+      const columns = Object.keys(filteredHistoryRows[0]).filter((c) => c !== "id");
+      const csvLines = [columns.join(",")];
+      filteredHistoryRows.forEach((row) => {
+        const line = columns.map((c) => {
+          const v = row[c];
+          if (v === null || v === undefined) return "";
+          const str = String(v).replace(/"/g, '""');
+          return `"${str}"`;
+        }).join(",");
+        csvLines.push(line);
+      });
+
+      const blob = new Blob([csvLines.join("
+")], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `datalog_genset_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      showToast("Berkas CSV berhasil diunduh.", "success");
+    }
+
+    /* ========================================================================
+       9. PENGATURAN KONFIGURASI & NAVIGASI PANEL
+       ======================================================================== */
+    function loadSavedConfig() {
+      const raw = safeStorageGet("genset_scada_config");
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.mqtt) Object.assign(activeConfig.mqtt, parsed.mqtt);
+        if (parsed.topics) Object.assign(activeConfig.topics, parsed.topics);
+        if (parsed.supabase) Object.assign(activeConfig.supabase, parsed.supabase);
+      } catch (e) {}
+    }
+
+    function populateSettingsForm() {
+      document.getElementById("cfg-mqtt-host").value = activeConfig.mqtt.host;
+      document.getElementById("cfg-mqtt-port").value = activeConfig.mqtt.port;
+      document.getElementById("cfg-mqtt-path").value = activeConfig.mqtt.path;
+      document.getElementById("cfg-mqtt-ssl").checked = Boolean(activeConfig.mqtt.ssl);
+      document.getElementById("cfg-mqtt-user").value = activeConfig.mqtt.username;
+      document.getElementById("cfg-mqtt-pass").value = activeConfig.mqtt.password;
+      document.getElementById("cfg-mqtt-clientid").value = activeConfig.mqtt.clientId;
+
+      document.getElementById("cfg-topic-g1").value = activeConfig.topics.genset1Telemetry;
+      document.getElementById("cfg-topic-g2").value = activeConfig.topics.genset2Telemetry;
+      document.getElementById("cfg-topic-pln").value = activeConfig.topics.plnTelemetry;
+      document.getElementById("cfg-topic-sync").value = activeConfig.topics.syncStatus;
+
+      document.getElementById("cfg-sb-url").value = activeConfig.supabase.url;
+      document.getElementById("cfg-sb-key").value = activeConfig.supabase.key;
+      document.getElementById("cfg-sb-table").value = activeConfig.supabase.table;
+    }
+
+    function initSettingsDrawer() {
+      const drawer = document.getElementById("settings-drawer");
+      document.getElementById("settings-open-btn").addEventListener("click", () => {
+        populateSettingsForm();
+        drawer.classList.add("open");
+      });
+      document.getElementById("settings-close-btn").addEventListener("click", () => drawer.classList.remove("open"));
+
+      document.getElementById("settings-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        activeConfig.mqtt.host = document.getElementById("cfg-mqtt-host").value.trim();
+        activeConfig.mqtt.port = Number(document.getElementById("cfg-mqtt-port").value);
+        activeConfig.mqtt.path = document.getElementById("cfg-mqtt-path").value.trim();
+        activeConfig.mqtt.ssl = document.getElementById("cfg-mqtt-ssl").checked;
+        activeConfig.mqtt.username = document.getElementById("cfg-mqtt-user").value.trim();
+        activeConfig.mqtt.password = document.getElementById("cfg-mqtt-pass").value;
+        activeConfig.mqtt.clientId = document.getElementById("cfg-mqtt-clientid").value.trim();
+
+        activeConfig.topics.genset1Telemetry = document.getElementById("cfg-topic-g1").value.trim();
+        activeConfig.topics.genset2Telemetry = document.getElementById("cfg-topic-g2").value.trim();
+        activeConfig.topics.plnTelemetry = document.getElementById("cfg-topic-pln").value.trim();
+        activeConfig.topics.syncStatus = document.getElementById("cfg-topic-sync").value.trim();
+
+        activeConfig.supabase.url = document.getElementById("cfg-sb-url").value.trim().replace(/\/$/, "");
+        activeConfig.supabase.key = document.getElementById("cfg-sb-key").value.trim();
+        activeConfig.supabase.table = document.getElementById("cfg-sb-table").value.trim();
+
+        safeStorageSet("genset_scada_config", JSON.stringify(activeConfig));
+        drawer.classList.remove("open");
+        showToast("Konfigurasi disimpan. Menyambungkan ulang...", "success");
+        connectMqtt();
+        loadHistoryData(true);
+      });
+
+      document.getElementById("settings-reset-btn").addEventListener("click", () => {
+        activeConfig = JSON.parse(JSON.stringify(CONFIG));
+        safeStorageRemove("genset_scada_config");
+        populateSettingsForm();
+        showToast("Konfigurasi dikembalikan ke default.", "info");
+      });
+    }
+
+    function initNavigation() {
+      const tabs = document.querySelectorAll(".nav-tab");
+      const panels = document.querySelectorAll(".panel-section");
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          tabs.forEach((t) => t.classList.remove("active"));
+          panels.forEach((p) => p.classList.remove("active"));
+          tab.classList.add("active");
+          const targetId = tab.getAttribute("data-panel");
+          document.getElementById(targetId).classList.add("active");
+          if (targetId === "panel-history" && historyChartInstance) {
+            historyChartInstance.resize();
+          }
+        });
+      });
+    }
+
+    /* ========================================================================
+       10. INISIALISASI SAAT HALAMAN DIMUAT
+       ======================================================================== */
+    document.addEventListener("DOMContentLoaded", () => {
+      loadSavedConfig();
+      initTheme();
+
+      // Render kartu telemetri Genset 1 dan Genset 2
+      document.getElementById("g1-cards-container").innerHTML = buildGensetCardsHTML("g1");
+      document.getElementById("g2-cards-container").innerHTML = buildGensetCardsHTML("g2");
+
+      // Tombol tema di header & halaman login
+      document.getElementById("theme-toggle-btn").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme");
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+      document.getElementById("login-theme-btn").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme");
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+
+      startLiveClock();
+      initNavigation();
+      initSettingsDrawer();
+      initCommandModal();
+      initSyncSimulation();
+      initAuth();
+
+      // Event listener Riwayat & Datalog
+      const rangeSelect = document.getElementById("history-range-select");
+      rangeSelect.addEventListener("change", () => {
+        const isCustom = rangeSelect.value === "custom";
+        document.getElementById("custom-range-box").style.display = isCustom ? "block" : "none";
+        if (!isCustom) loadHistoryData(true);
+      });
+
+      document.getElementById("custom-apply-btn").addEventListener("click", () => loadHistoryData(true));
+      document.getElementById("history-reload-btn").addEventListener("click", () => loadHistoryData(true));
+      document.getElementById("datalog-search").addEventListener("input", applyDatalogFilters);
+      document.getElementById("datalog-date-filter").addEventListener("change", applyDatalogFilters);
+      document.getElementById("datalog-csv-btn").addEventListener("click", exportDatalogCsv);
+
+      document.getElementById("datalog-prev-btn").addEventListener("click", () => {
+        if (currentDatalogPage > 1) { currentDatalogPage--; renderDatalogTable(); }
+      });
+      document.getElementById("datalog-next-btn").addEventListener("click", () => {
+        const maxPage = Math.ceil(filteredHistoryRows.length / ROWS_PER_PAGE);
+        if (currentDatalogPage < maxPage) { currentDatalogPage++; renderDatalogTable(); }
+      });
+
+      // Auto-refresh riwayat setiap 60 detik untuk rentang preset
+      historyAutoRefreshTimer = setInterval(() => {
+        if (currentUser && document.getElementById("history-range-select").value !== "custom") {
+          loadHistoryData(false);
+        }
+      }, 60000);
+
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
